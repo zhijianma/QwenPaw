@@ -27,6 +27,7 @@ from ...agents.context.scroll.history import (
     backup_history_database,
     validate_history_database,
 )
+from ...utils.sqlite_uri import sqlite_uri
 from .sqlite_snapshot import stage_workspace_files
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ def _session_manifest(workspace: Path) -> tuple:
     rows: tuple[tuple[str, str, str, str], ...] = ()
     if catalog.exists():
         connection = sqlite3.connect(
-            catalog.resolve().as_uri() + "?mode=ro",
+            sqlite_uri(catalog.resolve(), "ro"),
             uri=True,
         )
         try:

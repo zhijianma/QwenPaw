@@ -12,6 +12,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
+from ....utils.sqlite_uri import sqlite_uri
 from .base import BaseChatRepository
 from ..models import ChatsFile, session_storage_identity
 from ....utils.io_utils import read_json, run_sync_io, write_json_atomic
@@ -99,7 +100,7 @@ class JsonChatRepository(BaseChatRepository):
             return False
         with closing(
             sqlite3.connect(
-                catalog.resolve().as_uri() + "?mode=ro",
+                sqlite_uri(catalog.resolve(), "ro"),
                 uri=True,
             ),
         ) as connection:
@@ -131,7 +132,7 @@ class JsonChatRepository(BaseChatRepository):
             path = directory / (storage_id + ".db")
             with closing(
                 sqlite3.connect(
-                    path.resolve().as_uri() + "?mode=ro",
+                    sqlite_uri(path.resolve(), "ro"),
                     uri=True,
                 ),
             ) as connection:
