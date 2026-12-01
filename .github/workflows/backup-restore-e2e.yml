@@ -37,16 +37,6 @@ on:
       agents:
         description: Ordinary agents (built-in QA is additional)
         default: '4'
-  push:
-    branches: [test/windows-backup-restore-e2e]
-    paths:
-      - '.github/workflows/backup-restore-e2e.yml'
-      - 'scripts/e2e/backup_restore*'
-      - 'e2e/utils/backup_roundtrip.py'
-      - 'e2e/tests/test_backups.py'
-      - 'e2e/pages/backups_page.py'
-      - 'e2e/fixtures/__init__.py'
-      - 'e2e/requirements.txt'
 
 permissions:
   contents: read
@@ -159,7 +149,7 @@ jobs:
           retention-days: 14
 
   serial:
-    if: ${{ github.event_name == 'push' || inputs.serial }}
+    if: ${{ inputs.serial }}
     needs: [resolve, fixture]
     runs-on: windows-latest
     timeout-minutes: 90
@@ -190,7 +180,7 @@ jobs:
         env:
           REFS: ${{ needs.resolve.outputs.refs }}
           REPETITIONS: ${{ inputs.repetitions || '1' }}
-          POLL_DELAYS: ${{ github.event_name == 'push' && '1,8' || inputs.poll_delays }}
+          POLL_DELAYS: ${{ inputs.poll_delays }}
           AGENTS: ${{ inputs.agents || '4' }}
         run: |
           import json
@@ -265,7 +255,7 @@ jobs:
             !evidence/shared-sandbox/**
           retention-days: 14
   compare:
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.serial }}
+    if: ${{ !inputs.serial }}
     needs: [resolve, fixture]
     name: ${{ matrix.os }} / ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
