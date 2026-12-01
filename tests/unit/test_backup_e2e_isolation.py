@@ -47,6 +47,8 @@ def _config(tmp_path, monkeypatch):
     spec.loader.exec_module(module)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(
-        module.config.paths, "reports_dir", tmp_path / "reports",
+        module.config.paths,
+        "reports_dir",
+        tmp_path / "reports",
     )
     return module.config
