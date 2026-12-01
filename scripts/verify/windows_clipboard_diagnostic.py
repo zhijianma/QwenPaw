@@ -128,6 +128,20 @@ def main():
                 page.wait_for_timeout(200)
             page.on("response", lambda r: report["preview"].append(
                 [urlsplit(r.url).path, r.status]) if "/files/preview/" in r.url else None)
+            if os.getenv("NORMALIZE_UPLOAD_RESPONSE"):
+                def normalize_response(route):
+                    response = route.fetch()
+                    data = response.json()
+                    original = Path(data["url"])
+                    record("actual_upload_path", str(original))
+                    prefix = chr(92) * 2 + "?" + chr(92)
+                    assert str(original).startswith(prefix)
+                    plain = Path(str(original)[len(prefix):])
+                    assert plain.is_absolute() and plain.samefile(original)
+                    data["url"] = str(plain)
+                    route.fulfill(response=response, json=data)
+
+                page.route("**/api/console/upload", normalize_response)
             page.bring_to_front()
             editor.click()
             editor.fill(marker)
