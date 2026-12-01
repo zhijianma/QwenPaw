@@ -1,0 +1,191 @@
+name: Backup Restore Browser Comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: Known-good reference
+        default: '28f00a679'
+        required: true
+      suspect_ref:
+        description: Suspect merged commit (its first parent is also tested)
+        default: '903d64b10'
+        required: true
+      target_ref:
+        description: Reported failing reference
+        default: '0853f0cad'
+        required: true
+      platforms:
+        description: Platforms to compare
+        type: choice
+        options: [all, windows]
+        default: windows
+      repetitions:
+        description: Natural roundtrips per version/platform (1-20)
+        default: '3'
+      diagnostic:
+        description: Also run post-probe control and browser reload scenarios
+        type: boolean
+        default: true
+  push:
+    branches: [test/windows-backup-restore-e2e]
+    paths:
+      - '.github/workflows/backup-restore-e2e.yml'
+      - 'scripts/e2e/backup_restore*'
+      - 'e2e/utils/backup_roundtrip.py'
+      - 'e2e/tests/test_backups.py'
+      - 'e2e/pages/backups_page.py'
+      - 'e2e/fixtures/__init__.py'
+      - 'e2e/requirements.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.refs.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: refs
+        name: Resolve immutable comparison commits
+        shell: python
+        env:
+          BASELINE: ${{ inputs.baseline_ref || '28f00a679' }}
+          SUSPECT: ${{ inputs.suspect_ref || '903d64b10' }}
+          TARGET: ${{ inputs.target_ref || '0853f0cad' }}
+          PLATFORMS: ${{ inputs.platforms || 'windows' }}
+        run: |
+          import json
+          import os
+          import subprocess
+          refs = [
+              ("baseline", os.environ["BASELINE"]),
+              ("parent", os.environ["SUSPECT"] + "^1"),
+              ("suspect", os.environ["SUSPECT"]),
+              ("target", os.environ["TARGET"]),
+          ]
+          platforms = ["windows-latest"]
+          if os.environ["PLATFORMS"] == "all":
+              platforms += ["macos-latest", "ubuntu-latest"]
+          include = []
+          for label, ref in refs:
+              sha = subprocess.check_output([
+                  "git", "rev-parse", "--verify", "--end-of-options",
+                  ref + "^{commit}",
+              ], text=True).strip()
+              for platform in platforms:
+                  include.append({"label": label, "sha": sha, "os": platform})
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("matrix=" + json.dumps({"include": include}) + "\n")
+
+  compare:
+    needs: resolve
+    name: ${{ matrix.os }} / ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    steps:
+      - name: Checkout fixed test harness
+        uses: actions/checkout@v4
+        with:
+          path: harness
+      - name: Checkout source under test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: source/.nvmrc
+          cache: npm
+          cache-dependency-path: source/console/package-lock.json
+      - name: Install target and harness dependencies
+        run: |
+          python -m pip install -e ./source
+          python -m pip install -r harness/e2e/requirements.txt
+      - name: Install Chromium
+        run: python -m playwright install chromium
+      - name: Install Linux browser system dependencies
+        if: runner.os == 'Linux'
+        run: python -m playwright install-deps chromium
+      - name: Install target frontend dependencies
+        working-directory: source/console
+        run: npm ci
+      - name: Execute browser roundtrips
+        shell: python
+        env:
+          REPETITIONS: ${{ inputs.repetitions || '3' }}
+          DIAGNOSTIC: ${{ github.event_name == 'push' || inputs.diagnostic }}
+        run: |
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          root = pathlib.Path.cwd()
+          repetitions = int(os.environ["REPETITIONS"])
+          if not 1 <= repetitions <= 20:
+              raise ValueError("repetitions must be between 1 and 20")
+          scenarios = [("natural", repetitions)]
+          if os.environ["DIAGNOSTIC"].lower() == "true":
+              scenarios += [("control", 1), ("reload", 1)]
+          failed = False
+          for scenario, count in scenarios:
+              status = subprocess.call([
+                  sys.executable,
+                  str(root / "harness/scripts/e2e/backup_restore.py"),
+                  "--source", str(root / "source"),
+                  "--output", str(root / "evidence" / scenario),
+                  "--scenario", scenario, "--repeat", str(count),
+              ])
+              failed = failed or status != 0
+          sys.exit(int(failed))
+      - name: Record result summary
+        if: always()
+        shell: python
+        env:
+          TEST_SHA: ${{ matrix.sha }}
+          TEST_LABEL: ${{ matrix.label }}
+        run: |
+          import json
+          import os
+          import pathlib
+          root = pathlib.Path("evidence")
+          root.mkdir(exist_ok=True)
+          summaries = list(root.glob("*/summary.json"))
+          lines = [
+              "### " + os.environ["TEST_LABEL"] + " / " + os.environ["RUNNER_OS"],
+              "Source: " + os.environ["TEST_SHA"],
+              "| Scenario | Run | Phase | Exit |",
+              "| --- | --- | --- | --- |",
+          ]
+          for summary in summaries:
+              for result in json.loads(summary.read_text()):
+                  lines.append(
+                      f"| {result['scenario']} | {result['iteration']} "
+                      f"| {result.get('phase', 'unknown')} "
+                      f"| {result['exit_code']} |"
+                  )
+          if not summaries:
+              lines.append("No completed summary: infrastructure/setup failure.")
+          text = "\n".join(lines) + "\n"
+          (root / "result.md").write_text(text, encoding="utf-8")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(text)
+      - name: Upload evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-restore-${{ matrix.os }}-${{ matrix.label }}-${{ matrix.sha }}
+          path: |
+            evidence/
+            !evidence/**/sandbox/**
+          retention-days: 14

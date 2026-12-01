@@ -178,9 +178,8 @@ class Config:
 
         Strict guarantees:
         1. ``QWENPAW_WORKING_DIR`` MUST be set.
-        2. The resolved path MUST be outside the user's home directory.
-           Writing seed data into ``~/.qwenpaw`` (or anywhere under
-           ``$HOME``) would corrupt the developer's real QwenPaw data.
+        2. Home directories are rejected except explicitly marked backup
+           runner sandboxes under this harness's reports directory.
 
         Set it via:
         - ``e2e/scripts/start_test_server.sh`` (local; exports the var)
@@ -206,7 +205,16 @@ class Config:
             in_home = True
         except ValueError:
             in_home = False
-        if in_home:
+        sandbox_value = os.getenv("QWENPAW_BACKUP_E2E_ROOT")
+        managed_sandbox = False
+        if sandbox_value:
+            sandbox = Path(sandbox_value).resolve()
+            managed_sandbox = (
+                sandbox.is_relative_to(self.paths.reports_dir.resolve())
+                and (sandbox / ".backup-restore-e2e").is_file()
+                and resolved == sandbox / "working"
+            )
+        if in_home and not managed_sandbox:
             raise RuntimeError(
                 f"QWENPAW_WORKING_DIR={resolved} is inside the user "
                 f"home ({home}). Refusing to seed e2e fixtures into a "

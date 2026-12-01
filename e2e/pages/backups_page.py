@@ -8,6 +8,8 @@ methods.
 from __future__ import annotations
 
 import logging
+from time import monotonic
+from urllib.parse import urlsplit
 from typing import Optional, List
 from playwright.sync_api import Page, Locator, expect
 
@@ -32,6 +34,60 @@ class BackupsPage(BasePage):
 
     PAGE_TITLE = "QwenPaw Console"
     PAGE_URL = f"{config.base_url}/backups"
+
+    def create_completed_backup(self, name: str) -> dict:
+        """Create via the UI and require a completed server-side job."""
+        self.page.get_by_role(
+            "button", name="Create Backup", exact=True,
+        ).click()
+        dialog = self.page.get_by_role("dialog", name="Create Backup")
+        dialog.get_by_placeholder("Enter backup name").fill(name)
+        with self.page.expect_response(
+            lambda response: (
+                urlsplit(response.url).path == "/api/backups/jobs"
+                and response.request.method == "POST"
+            ),
+        ) as pending:
+            dialog.get_by_role(
+                "button", name="Confirm", exact=True,
+            ).click()
+        response = pending.value
+        assert response.ok, response.text()
+        job = response.json()
+        job_url = f"{config.api_url}/backups/jobs/{job['job_id']}"
+        deadline = monotonic() + 120
+        while monotonic() < deadline:
+            result = self.page.request.get(job_url)
+            assert result.ok, result.text()
+            job = result.json()
+            if job["status"] == "completed":
+                meta = job["result"]
+                assert meta["name"] == name
+                expect(dialog).not_to_be_visible(timeout=10000)
+                return meta
+            assert job["status"] not in {"failed", "cancelled"}, job
+            self.page.wait_for_timeout(100)
+        raise AssertionError(f"Backup job did not finish: {job}")
+
+    def prepare_restore(self, name: str) -> Locator:
+        """Open the exact backup and acknowledge destructive restore."""
+        row = self.page.get_by_role("row").filter(
+            has=self.page.get_by_text(name, exact=True),
+        )
+        expect(row).to_have_count(1)
+        row.get_by_role("button", name="Restore", exact=True).click()
+        self.page.get_by_role(
+            "button", name="No, restore directly", exact=True,
+        ).click()
+        dialog = self.page.get_by_role("dialog", name="Restore Backup")
+        dialog.get_by_role(
+            "checkbox",
+            name="I confirm that I want to restore this backup",
+            exact=True,
+        ).check()
+        button = dialog.get_by_role("button", name="Confirm", exact=True)
+        expect(button).to_be_enabled()
+        return button
 
     # ========== Selector definitions ==========
 

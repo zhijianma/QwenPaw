@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+"""Test-only observation and scheduling around the real restore code."""
+
+from __future__ import annotations
+
+import functools
+import importlib
+import json
+import os
+import runpy
+import sys
+import threading
+import time
+import traceback
+from pathlib import Path
+
+import psutil
+
+
+class RestoreProbe:
+    """Record lifecycle evidence without changing filesystem operations."""
+
+    def __init__(self, directory: Path):
+        self.directory = directory
+        self.lock = threading.Lock()
+
+    def record(self, event, **fields):
+        record = {"event": event, "time_ns": time.time_ns(), **fields}
+        with self.lock:
+            with (self.directory / "timeline.jsonl").open(
+                "a",
+                encoding="utf-8",
+            ) as stream:
+                stream.write(json.dumps(record, default=str) + "\n")
+
+    def handles(self):
+        root = os.environ["QWENPAW_BACKUP_E2E_ROOT"]
+        owner = psutil.Process()
+        result = []
+        for process in [owner, *owner.children(recursive=True)]:
+            try:
+                result.append(
+                    {
+                        "pid": process.pid,
+                        "name": process.name(),
+                        "files": [
+                            entry.path
+                            for entry in process.open_files()
+                            if os.path.normcase(entry.path).startswith(
+                                os.path.normcase(root),
+                            )
+                        ],
+                    },
+                )
+            except (psutil.Error, OSError) as exc:
+                result.append({"pid": process.pid, "error": str(exc)})
+        return result
+
+    def after_probe(self):
+        """Pause only when the browser test explicitly arms the barrier."""
+        armed = self.directory / "armed"
+        if not armed.exists():
+            return
+        armed.unlink()
+        self.record("barrier_ready", handles=self.handles())
+        (self.directory / "ready").touch()
+        release = self.directory / "release"
+        deadline = time.monotonic() + 90
+        while not release.exists():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Browser did not release restore barrier")
+            threading.Event().wait(0.05)
+        self.record("barrier_released", handles=self.handles())
+
+    def observe_sync(self, module, name, *, barrier=False):
+        original = getattr(module, name)
+
+        @functools.wraps(original)
+        def observed(*args, **kwargs):
+            self.record(name + ":enter")
+            try:
+                value = original(*args, **kwargs)
+                self.record(name + ":exit")
+                if barrier:
+                    self.after_probe()
+                return value
+            except BaseException:
+                self.record(
+                    name + ":error",
+                    traceback=traceback.format_exc(),
+                    handles=self.handles(),
+                )
+                raise
+
+        setattr(module, name, observed)
+
+    def observe_async(self, cls, name):
+        original = getattr(cls, name)
+
+        @functools.wraps(original)
+        async def observed(instance, agent_id, *args, **kwargs):
+            self.record(name + ":enter", agent_id=agent_id)
+            try:
+                value = await original(instance, agent_id, *args, **kwargs)
+                self.record(
+                    name + ":exit",
+                    agent_id=agent_id,
+                    loaded=agent_id in instance.agents,
+                    handles=self.handles(),
+                )
+                return value
+            except BaseException:
+                self.record(
+                    name + ":error",
+                    agent_id=agent_id,
+                    traceback=traceback.format_exc(),
+                )
+                raise
+
+        setattr(cls, name, observed)
+
+
+def main():
+    """Instrument the isolated process and run the application CLI."""
+    directory = Path(os.environ["QWENPAW_BACKUP_E2E_PROBE"])
+    probe = RestoreProbe(directory)
+    restore = importlib.import_module("qwenpaw.backup._ops.restore")
+    manager = importlib.import_module("qwenpaw.app.multi_agent_manager")
+    for name in ("_commit_and_finalize", "_apply_workspace_paths_and_save"):
+        probe.observe_sync(restore, name)
+    probe.observe_sync(
+        restore,
+        "_assert_restore_targets_available",
+        barrier=True,
+    )
+    for name in ("_get_agent", "stop_agent"):
+        probe.observe_async(manager.MultiAgentManager, name)
+    probe.record("server_start", source=restore.__file__)
+    sys.argv = [
+        "qwenpaw",
+        "app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        sys.argv[1],
+        "--log-level",
+        "debug",
+    ]
+    runpy.run_module("qwenpaw", run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

@@ -137,7 +137,11 @@ def browser_context(browser: Browser, request: pytest.FixtureRequest) -> Generat
     logger.info(f"Creating browser context for test: {test_name}")
 
     # Video recording configuration (saved on failure)
-    video_dir = config.paths.videos_dir if config.test.video_on_fail else None
+    evidence_dir = os.getenv("QWENPAW_BACKUP_E2E_ARTIFACTS")
+    video_dir = (
+        Path(evidence_dir) / "videos" if evidence_dir
+        else config.paths.videos_dir if config.test.video_on_fail else None
+    )
 
     context = browser.new_context(
         viewport={
