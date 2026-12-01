@@ -141,6 +141,8 @@ def run_once(args, number):
         env["QWENPAW_BACKUP_E2E_IMPORT"] = str(args.import_backup.resolve())
     if args.export_backup:
         env["QWENPAW_BACKUP_E2E_EXPORT"] = str(args.export_backup.resolve())
+    if args.poll_delay is not None:
+        env["QWENPAW_BACKUP_E2E_POLL_DELAY"] = str(args.poll_delay)
     streams = []
     result = {"scenario": args.scenario, "iteration": number}
     try:
@@ -250,6 +252,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--agents", type=int, default=1)
     parser.add_argument("--reuse-sandbox", action="store_true")
+    parser.add_argument("--poll-delay", type=float)
     archives = parser.add_mutually_exclusive_group()
     archives.add_argument("--import-backup", type=Path)
     archives.add_argument("--export-backup", type=Path)
@@ -262,6 +265,10 @@ def main():
         parser.error("--agents must be between 1 and 10")
     if args.export_backup and args.repeat != 1:
         parser.error("--export-backup requires --repeat 1")
+    if args.poll_delay is not None and (
+        args.scenario != "natural" or not 0 <= args.poll_delay <= 8
+    ):
+        parser.error("--poll-delay requires natural and a value from 0 to 8")
     args.source = args.source.resolve()
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -282,6 +289,7 @@ def main():
         "platform": platform.platform(),
         "seed_agents": args.agents,
         "reuse_sandbox": args.reuse_sandbox,
+        "poll_delay": args.poll_delay,
         "python": sys.version,
         "node": subprocess.check_output(["node", "--version"], text=True),
     }

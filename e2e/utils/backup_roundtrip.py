@@ -199,6 +199,30 @@ def run_backup_roundtrip(backups):
         mark("prepare_restore:enter")
         confirm = backups.prepare_restore(name)
         mark("prepare_restore:exit")
+        poll_delay = os.getenv("QWENPAW_BACKUP_E2E_POLL_DELAY")
+        if poll_delay is not None:
+            assert scenario == "natural" and cdp is not None
+            waiting_since = time_ns() / 1e9
+
+            def next_poll():
+                return next((
+                    event for event in browser_events
+                    if event["event"] == "request"
+                    and event["method"] == "GET"
+                    and not event.get("setup")
+                    and urlsplit(event["url"]).path == "/api/chats"
+                    and event["wall_time"] >= waiting_since
+                ), None)
+
+            _wait(page, next_poll, "natural chat-list poll", timeout=45)
+            poll = next_poll()
+            evidence["poll_anchor"] = poll["client_id"]
+            evidence["poll_delay"] = float(poll_delay)
+            target = poll["wall_time"] + float(poll_delay)
+            _wait(
+                page, lambda: time_ns() / 1e9 >= target,
+                "restore click phase", timeout=15,
+            )
         if probe is not None:
             # Prevent the normal poller from contaminating the control.
             # The explicit reload uses a header to pass this routing gate.
@@ -243,6 +267,18 @@ def run_backup_roundtrip(backups):
                 (probe / "release").touch()
         response = restored.value
         mark("restore_response")
+        if poll_delay is not None:
+            submitted = next(
+                event for event in browser_events
+                if event["event"] == "request"
+                and event["method"] == "POST"
+                and urlsplit(event["url"]).path == restore_path
+            )
+            actual_delay = submitted["wall_time"] - poll["wall_time"]
+            evidence["actual_poll_delay"] = actual_delay
+            evidence["phase_qualified"] = abs(
+                actual_delay - float(poll_delay),
+            ) <= 0.5
         evidence["restore_status"] = response.status
         evidence["restore_body"] = response.text()
         assert response.ok, evidence

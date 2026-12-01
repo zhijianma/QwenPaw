@@ -27,6 +27,9 @@ on:
         description: Interleave versions on one Windows runner and sandbox path
         type: boolean
         default: true
+      poll_delays:
+        description: Comma-separated delays after natural poll; baseline/main only
+        default: '1,8'
       diagnostic:
         description: Also run post-probe control and browser reload scenarios
         type: boolean
@@ -186,7 +189,8 @@ jobs:
         shell: python
         env:
           REFS: ${{ needs.resolve.outputs.refs }}
-          REPETITIONS: ${{ inputs.repetitions || '3' }}
+          REPETITIONS: ${{ inputs.repetitions || '1' }}
+          POLL_DELAYS: ${{ github.event_name == 'push' && '1,8' || inputs.poll_delays }}
           AGENTS: ${{ inputs.agents || '4' }}
         run: |
           import json
@@ -198,11 +202,18 @@ jobs:
           root = pathlib.Path.cwd()
           source = root / "source"
           refs = json.loads(os.environ["REFS"])
+          raw_delays = os.environ["POLL_DELAYS"]
+          delays = raw_delays.split(",") if raw_delays else [None]
+          if delays != [None]:
+              refs = [r for r in refs if r["label"] in ("baseline", "target")]
+              if any(not 0 <= float(delay) <= 8 for delay in delays):
+                  raise ValueError("poll delays must be between 0 and 8")
           count = int(os.environ["REPETITIONS"])
           if not 1 <= count <= 20:
               raise ValueError("repetitions must be between 1 and 20")
           failed = False
-          for iteration in range(count):
+          cases = [(i, delay) for i in range(count) for delay in delays]
+          for iteration, delay in cases:
               for ref in refs:
                   subprocess.run([
                       "git", "checkout", "--detach", ref["sha"],
@@ -214,6 +225,11 @@ jobs:
                       shutil.which("npm"), "ci",
                   ], cwd=source / "console", check=True)
                   label = ref["label"] + "-" + str(iteration)
+                  if delay is not None:
+                      label += "-delay-" + delay
+                  phase_args = (
+                      ["--poll-delay", delay] if delay is not None else []
+                  )
                   status = subprocess.call([
                       sys.executable,
                       str(root / "harness/scripts/e2e/backup_restore.py"),
@@ -223,6 +239,7 @@ jobs:
                       "--reuse-sandbox",
                       "--import-backup",
                       str(root / "shared/shared-backup.zip"),
+                      *phase_args,
                   ])
                   failed = failed or status != 0
                   with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
