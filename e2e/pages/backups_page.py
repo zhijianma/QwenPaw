@@ -35,6 +35,31 @@ class BackupsPage(BasePage):
     PAGE_TITLE = "QwenPaw Console"
     PAGE_URL = f"{config.base_url}/backups"
 
+    def import_archive(self, path: str) -> dict:
+        """Import the shared synthetic archive through the real UI."""
+        def is_import(response):
+            return (
+                urlsplit(response.url).path == "/api/backups/import"
+                and response.request.method == "POST"
+            )
+
+        with self.page.expect_response(is_import) as pending:
+            self.page.locator(
+                'input[type="file"][accept=".zip"]',
+            ).set_input_files(path)
+        response = pending.value
+        if not response.ok:
+            detail = response.json().get("detail", {})
+            assert detail.get("code") == "backup_signature_mismatch", detail
+            dialog = self.page.get_by_role("dialog", name="Trust this backup?")
+            with self.page.expect_response(is_import) as pending:
+                dialog.get_by_role(
+                    "button", name="Confirm", exact=True,
+                ).click()
+            response = pending.value
+        assert response.ok, response.text()
+        return response.json()
+
     def create_completed_backup(self, name: str) -> dict:
         """Create via the UI and require a completed server-side job."""
         self.page.get_by_role(

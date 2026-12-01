@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 
-def test_lifecycle_observer_does_not_enumerate_handles(tmp_path, monkeypatch):
+def _probe_module():
     path = (
         Path(__file__).resolve().parents[2]
         / "scripts/e2e/backup_restore_server.py"
@@ -18,6 +18,11 @@ def test_lifecycle_observer_does_not_enumerate_handles(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("restore_probe", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_lifecycle_observer_does_not_enumerate_handles(tmp_path, monkeypatch):
+    module = _probe_module()
     probe = module.RestoreProbe(tmp_path)
     monkeypatch.setattr(
         probe,
@@ -40,6 +45,49 @@ def test_lifecycle_observer_does_not_enumerate_handles(tmp_path, monkeypatch):
     ]
     assert events[-1]["event"] == "stop_agent:exit"
     assert events[-1]["loaded"] is False
+
+
+def test_request_attribution_is_task_local_and_reset(tmp_path):
+    module = _probe_module()
+    probe = module.RestoreProbe(tmp_path)
+    captured = []
+
+    class App:
+        async def __call__(self, scope, receive, send):
+            await asyncio.sleep(0)
+            captured.append(module.REQUEST.get())
+            if scope["path"] == "/error":
+                raise RuntimeError("request failure")
+            await send({"type": "http.response.start", "status": 200})
+
+    async def send(_message):
+        pass
+
+    async def run():
+        results = await asyncio.gather(
+            *[
+                App()(
+                    {
+                        "type": "http",
+                        "method": "GET",
+                        "path": path,
+                        "headers": [(b"x-agent-id", path.encode())],
+                    },
+                    None,
+                    send,
+                )
+                for path in ("/api/chats", "/error")
+            ],
+            return_exceptions=True,
+        )
+        assert isinstance(results[1], RuntimeError)
+        assert module.REQUEST.get() is None
+
+    probe.observe_requests(App)
+    asyncio.run(run())
+    assert {item["path"] for item in captured} == {"/api/chats", "/error"}
+    assert all(item["path"] == item["agent_id"] for item in captured)
+    assert len({item["id"] for item in captured}) == 2
 
 
 @pytest.mark.parametrize("marked,in_reports", [(False, True), (True, False)])

@@ -7,9 +7,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import zipfile
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from config.settings import config
 
@@ -58,13 +61,43 @@ def run_backup_roundtrip(backups):
     probe = Path(os.environ["QWENPAW_BACKUP_E2E_PROBE"]) if (
         scenario != "natural"
     ) else None
+    imported = os.getenv("QWENPAW_BACKUP_E2E_IMPORT")
+    exported = os.getenv("QWENPAW_BACKUP_E2E_EXPORT")
     name = f"e2e-roundtrip-{uuid4().hex[:12]}"
+    if imported:
+        with zipfile.ZipFile(imported) as archive:
+            name = json.loads(archive.read("meta.json"))["name"]
     marker = workspace / (name + ".txt")
     original = "backup payload: 恢复验证\n"
     timezone_url = f"{config.api_url}/config/user-timezone"
     initial_timezone = _json(page.request.get(timezone_url))["timezone"]
     evidence = {"scenario": scenario, "backup_name": name}
+    if imported:
+        evidence["input_archive_sha256"] = hashlib.sha256(
+            Path(imported).read_bytes(),
+        ).hexdigest()
     backup_ids = []
+    browser_events = []
+    cdp = None
+    if os.getenv("QWENPAW_BACKUP_E2E_ARTIFACTS"):
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Network.enable")
+
+        def record_request(event):
+            request = event["request"]
+            path = urlsplit(request["url"]).path
+            if path == "/api/chats" or path.endswith("/restore"):
+                browser_events.append({
+                    "request_id": event["requestId"],
+                    "wall_time": event["wallTime"],
+                    "url": request["url"],
+                    "method": request["method"],
+                    "agent_id": request["headers"].get("X-Agent-Id"),
+                    "setup": request["headers"].get("X-Restore-Setup"),
+                    "initiator": event.get("initiator"),
+                })
+
+        cdp.on("Network.requestWillBeSent", record_request)
     page.context.tracing.start(
         screenshots=True, snapshots=True, sources=True,
     )
@@ -73,15 +106,35 @@ def run_backup_roundtrip(backups):
         _json(page.request.put(timezone_url, data={"timezone": "UTC"}))
         page.goto(f"{config.base_url}/backups", wait_until="domcontentloaded")
         # Load a real workspace without making a model/provider request.
-        status = page.evaluate("""async () => {
-            const r = await fetch('/api/chats', {
-                headers: {'X-Agent-Id': 'default'}
-            });
-            return {status: r.status, body: await r.text()};
-        }""")
-        assert status["status"] == 200, status
-        meta = backups.create_completed_backup(name)
+        profiles = json.loads(
+            (working / "config.json").read_text("utf-8"),
+        )["agents"]["profiles"]
+        evidence["preloaded_agents"] = list(profiles)
+        for agent_id in profiles:
+            status = page.evaluate("""async (agentId) => {
+                const r = await fetch('/api/chats', {
+                    headers: {
+                        'X-Agent-Id': agentId, 'X-Restore-Setup': '1'
+                    }
+                });
+                return {status: r.status, body: await r.text()};
+            }""", agent_id)
+            assert status["status"] == 200, status
+        meta = (
+            backups.import_archive(imported) if imported
+            else backups.create_completed_backup(name)
+        )
         backup_ids.append(meta["id"])
+        if exported:
+            source = Path(os.environ["QWENPAW_BACKUP_DIR"]) / (
+                meta["id"] + ".zip"
+            )
+            destination = Path(exported)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+            evidence["outcome"] = "passed"
+            evidence["fixture_exported"] = True
+            return
         detail = _json(page.request.get(
             f"{config.api_url}/backups/{meta['id']}",
         ))
@@ -173,6 +226,12 @@ def run_backup_roundtrip(backups):
             evidence["screenshot_error"] = repr(screenshot_error)
         raise
     finally:
+        if cdp is not None:
+            (artifacts / "browser-requests.json").write_text(
+                json.dumps(browser_events, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            cdp.detach()
         if probe is not None:
             (probe / "release").touch()
         (artifacts / "roundtrip.json").write_text(

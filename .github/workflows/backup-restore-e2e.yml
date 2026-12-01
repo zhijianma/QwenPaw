@@ -22,11 +22,14 @@ on:
         default: windows
       repetitions:
         description: Natural roundtrips per version/platform (1-20)
-        default: '3'
+        default: '10'
       diagnostic:
         description: Also run post-probe control and browser reload scenarios
         type: boolean
-        default: true
+        default: false
+      agents:
+        description: Ordinary agents (built-in QA is additional)
+        default: '4'
   push:
     branches: [test/windows-backup-restore-e2e]
     paths:
@@ -46,6 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.refs.outputs.matrix }}
+      fixture_sha: ${{ steps.refs.outputs.fixture_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,13 +81,74 @@ jobs:
                   "git", "rev-parse", "--verify", "--end-of-options",
                   ref + "^{commit}",
               ], text=True).strip()
+              if label == "target":
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                      output.write("fixture_sha=" + sha + "\n")
               for platform in platforms:
                   include.append({"label": label, "sha": sha, "os": platform})
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("matrix=" + json.dumps({"include": include}) + "\n")
 
-  compare:
+  fixture:
     needs: resolve
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.fixture_sha }}
+          path: source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: source/.nvmrc
+          cache: npm
+          cache-dependency-path: source/console/package-lock.json
+      - name: Install fixture dependencies
+        run: |
+          python -m pip install -e ./source
+          python -m pip install -r harness/e2e/requirements.txt
+          python -m playwright install chromium
+      - name: Install fixture frontend
+        working-directory: source/console
+        run: npm ci
+      - name: Create one shared backup through the browser
+        shell: python
+        env:
+          AGENTS: ${{ inputs.agents || '4' }}
+        run: |
+          import os
+          import subprocess
+          import sys
+          subprocess.run([
+              sys.executable, "harness/scripts/e2e/backup_restore.py",
+              "--source", "source", "--output", "fixture-evidence",
+              "--agents", os.environ["AGENTS"],
+              "--export-backup", "shared-backup.zip",
+          ], check=True)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-backup
+          path: shared-backup.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixture-evidence
+          path: |
+            fixture-evidence/**/*.json
+            fixture-evidence/**/*.log
+            !fixture-evidence/**/sandbox/**
+          retention-days: 14
+
+  compare:
+    needs: [resolve, fixture]
     name: ${{ matrix.os }} / ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -120,11 +185,16 @@ jobs:
       - name: Install target frontend dependencies
         working-directory: source/console
         run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-backup
+          path: shared
       - name: Execute browser roundtrips
         shell: python
         env:
-          REPETITIONS: ${{ inputs.repetitions || '3' }}
-          DIAGNOSTIC: ${{ github.event_name == 'push' || inputs.diagnostic }}
+          REPETITIONS: ${{ inputs.repetitions || '10' }}
+          AGENTS: ${{ inputs.agents || '4' }}
+          DIAGNOSTIC: ${{ inputs.diagnostic || false }}
         run: |
           import os
           import pathlib
@@ -145,6 +215,8 @@ jobs:
                   "--source", str(root / "source"),
                   "--output", str(root / "evidence" / scenario),
                   "--scenario", scenario, "--repeat", str(count),
+                  "--agents", os.environ["AGENTS"],
+                  "--import-backup", str(root / "shared/shared-backup.zip"),
               ])
               failed = failed or status != 0
           sys.exit(int(failed))

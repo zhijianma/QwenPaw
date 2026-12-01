@@ -60,35 +60,35 @@ def ready(url, processes, timeout=180):
     raise TimeoutError(f"Server did not become ready: {url}")
 
 
-def seed(root):
+def seed(root, agent_count=1):
     working = root / "working"
-    workspace = working / "workspaces" / "恢复 agent"
-    workspace.mkdir(parents=True)
+    profiles = {}
+    for index in range(agent_count):
+        agent_id = "default" if index == 0 else f"agent-{index}"
+        directory = "恢复 agent" if index == 0 else agent_id
+        workspace = working / "workspaces" / directory
+        workspace.mkdir(parents=True)
+        profiles[agent_id] = {
+            "id": agent_id,
+            "workspace_dir": str(workspace),
+        }
+        (workspace / "agent.json").write_text(
+            json.dumps(
+                {
+                    "id": agent_id,
+                    "name": agent_id,
+                    "workspace_dir": str(workspace),
+                    "language": "en",
+                },
+            ),
+            encoding="utf-8",
+        )
     (root / ".backup-restore-e2e").touch()
     (working / "config.json").write_text(
         json.dumps(
             {
                 "user_timezone": "UTC",
-                "agents": {
-                    "active_agent": "default",
-                    "profiles": {
-                        "default": {
-                            "id": "default",
-                            "workspace_dir": str(workspace),
-                        },
-                    },
-                },
-            },
-        ),
-        encoding="utf-8",
-    )
-    (workspace / "agent.json").write_text(
-        json.dumps(
-            {
-                "id": "default",
-                "name": "Restore E2E",
-                "workspace_dir": str(workspace),
-                "language": "en",
+                "agents": {"active_agent": "default", "profiles": profiles},
             },
         ),
         encoding="utf-8",
@@ -103,7 +103,7 @@ def run_once(args, number):
     output.mkdir(parents=True, exist_ok=False)
     root = output / "sandbox"
     root.mkdir()
-    working = seed(root)
+    working = seed(root, args.agents)
     env = {
         key: value
         for key, value in os.environ.items()
@@ -129,6 +129,10 @@ def run_once(args, number):
         },
     )
     processes = []
+    if args.import_backup:
+        env["QWENPAW_BACKUP_E2E_IMPORT"] = str(args.import_backup.resolve())
+    if args.export_backup:
+        env["QWENPAW_BACKUP_E2E_EXPORT"] = str(args.export_backup.resolve())
     streams = []
     result = {"scenario": args.scenario, "iteration": number}
     try:
@@ -236,11 +240,19 @@ def main():
         default="natural",
     )
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--agents", type=int, default=1)
+    archives = parser.add_mutually_exclusive_group()
+    archives.add_argument("--import-backup", type=Path)
+    archives.add_argument("--export-backup", type=Path)
     parser.add_argument("--frontend-port", type=int, default=5178)
     parser.add_argument("--backend-port", type=int, default=18088)
     args = parser.parse_args()
     if not 1 <= args.repeat <= 20:
         parser.error("--repeat must be between 1 and 20")
+    if not 1 <= args.agents <= 10:
+        parser.error("--agents must be between 1 and 10")
+    if args.export_backup and args.repeat != 1:
+        parser.error("--export-backup requires --repeat 1")
     args.source = args.source.resolve()
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -259,6 +271,7 @@ def main():
             text=True,
         ).strip(),
         "platform": platform.platform(),
+        "seed_agents": args.agents,
         "python": sys.version,
         "node": subprocess.check_output(["node", "--version"], text=True),
     }

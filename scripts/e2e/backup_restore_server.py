@@ -13,9 +13,13 @@ import sys
 import threading
 import time
 import traceback
+from contextvars import ContextVar
 from pathlib import Path
+from uuid import uuid4
 
 import psutil
+
+REQUEST = ContextVar("restore_probe_request", default=None)
 
 
 def collect_handles(pid):
@@ -57,6 +61,39 @@ class RestoreProbe:
                 encoding="utf-8",
             ) as stream:
                 stream.write(json.dumps(record, default=str) + "\n")
+
+    def observe_requests(self, cls):
+        original = cls.__call__
+
+        async def observed(app, scope, receive, send):
+            if scope["type"] != "http":
+                return await original(app, scope, receive, send)
+            headers = dict(scope.get("headers", []))
+            request = {
+                "id": uuid4().hex,
+                "path": scope["path"],
+                "method": scope["method"],
+                "agent_id": headers.get(b"x-agent-id", b"").decode(),
+            }
+            token = REQUEST.set(request)
+            self.record("request:enter", request=request)
+
+            async def observed_send(message):
+                if message["type"] == "http.response.start":
+                    self.record(
+                        "request:response",
+                        request=request,
+                        status=message["status"],
+                    )
+                await send(message)
+
+            try:
+                return await original(app, scope, receive, observed_send)
+            finally:
+                self.record("request:exit", request=request)
+                REQUEST.reset(token)
+
+        cls.__call__ = observed
 
     def handles(self):
         """Bound Windows enumeration without blocking the event loop."""
@@ -115,13 +152,18 @@ class RestoreProbe:
 
         @functools.wraps(original)
         async def observed(instance, agent_id, *args, **kwargs):
-            self.record(name + ":enter", agent_id=agent_id)
+            self.record(
+                name + ":enter",
+                agent_id=agent_id,
+                request=REQUEST.get(),
+            )
             try:
                 value = await original(instance, agent_id, *args, **kwargs)
                 self.record(
                     name + ":exit",
                     agent_id=agent_id,
                     loaded=agent_id in instance.agents,
+                    request=REQUEST.get(),
                 )
                 return value
             except BaseException:
@@ -139,9 +181,16 @@ def main():
     """Instrument the isolated process and run the application CLI."""
     directory = Path(os.environ["QWENPAW_BACKUP_E2E_PROBE"])
     probe = RestoreProbe(directory)
+    fastapi = importlib.import_module("fastapi")
+    probe.observe_requests(fastapi.FastAPI)
     restore = importlib.import_module("qwenpaw.backup._ops.restore")
     manager = importlib.import_module("qwenpaw.app.multi_agent_manager")
-    for name in ("_commit_and_finalize", "_apply_workspace_paths_and_save"):
+    for name in (
+        "_stage_all",
+        "_stage_global_config",
+        "_commit_and_finalize",
+        "_apply_workspace_paths_and_save",
+    ):
         probe.observe_sync(restore, name)
     probe.observe_sync(
         restore,
