@@ -17,6 +17,8 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import psutil
 
@@ -106,12 +108,16 @@ class RestoreProbe:
         if event not in ("os.rename", "sqlite3.connect"):
             return
         root = Path(os.environ["QWENPAW_BACKUP_E2E_ROOT"]).resolve()
-        paths = args[:2] if event == "os.rename" else args[:1]
-        if any(
-            isinstance(path, (str, bytes, os.PathLike))
-            and Path(os.fsdecode(path)).resolve().is_relative_to(root)
-            for path in paths
-        ):
+        raw_paths = args[:2] if event == "os.rename" else args[:1]
+        paths = []
+        for path in raw_paths:
+            if not isinstance(path, (str, bytes, os.PathLike)):
+                continue
+            filename = os.fsdecode(path)
+            if event == "sqlite3.connect" and filename.startswith("file:"):
+                filename = url2pathname(urlsplit(filename).path)
+            paths.append(filename)
+        if any(Path(path).resolve().is_relative_to(root) for path in paths):
             self.record(
                 event + ":attempt",
                 paths=paths,

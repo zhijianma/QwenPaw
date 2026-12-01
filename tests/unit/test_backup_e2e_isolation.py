@@ -96,6 +96,8 @@ def test_audit_marks_only_sandbox_resource_attempts(tmp_path, monkeypatch):
     probe.audit("open", (sandbox / "config.json",))
     probe.audit("sqlite3.connect", (str(tmp_path / "outside.db"),))
     probe.audit("sqlite3.connect", (str(sandbox / "history.db"),))
+    uri_path = sandbox / "恢复 agent" / "history.db"
+    probe.audit("sqlite3.connect", (uri_path.as_uri() + "?mode=rwc",))
     probe.audit("os.rename", (sandbox / "old", sandbox / "new", -1, -1))
     events = [
         json.loads(line)
@@ -103,8 +105,10 @@ def test_audit_marks_only_sandbox_resource_attempts(tmp_path, monkeypatch):
     ]
     assert [event["event"] for event in events] == [
         "sqlite3.connect:attempt",
+        "sqlite3.connect:attempt",
         "os.rename:attempt",
     ]
+    assert events[1]["paths"] == [str(uri_path)]
 
 
 def test_request_attribution_is_task_local_and_reset(tmp_path):
