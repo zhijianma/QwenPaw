@@ -10,7 +10,7 @@ import re
 import shutil
 import zipfile
 from pathlib import Path
-from time import monotonic
+from time import monotonic, time_ns
 from uuid import uuid4
 from urllib.parse import urlsplit
 
@@ -72,6 +72,12 @@ def run_backup_roundtrip(backups):
     timezone_url = f"{config.api_url}/config/user-timezone"
     initial_timezone = _json(page.request.get(timezone_url))["timezone"]
     evidence = {"scenario": scenario, "backup_name": name}
+    evidence["phases"] = []
+
+    def mark(phase):
+        evidence["phases"].append({"phase": phase, "time_ns": time_ns()})
+
+    mark("setup:enter")
     if imported:
         evidence["input_archive_sha256"] = hashlib.sha256(
             Path(imported).read_bytes(),
@@ -80,36 +86,78 @@ def run_backup_roundtrip(backups):
     browser_events = []
     cdp = None
     if os.getenv("QWENPAW_BACKUP_E2E_ARTIFACTS"):
+        page.add_init_script("""(() => {
+            const original = window.fetch.bind(window);
+            window.fetch = (input, init) => {
+                const url = new URL(
+                    input instanceof Request ? input.url : input,
+                    location.href
+                );
+                if (url.origin !== location.origin ||
+                    !(url.pathname === '/api/chats' ||
+                      url.pathname.startsWith('/api/backups'))) {
+                    return original(input, init);
+                }
+                const headers = new Headers(init?.headers ??
+                    (input instanceof Request ? input.headers : undefined));
+                headers.set('X-Restore-Trace', crypto.randomUUID());
+                return original(input, {...init, headers});
+            };
+        })();""")
         cdp = page.context.new_cdp_session(page)
         cdp.send("Network.enable")
 
         def record_request(event):
             request = event["request"]
             path = urlsplit(request["url"]).path
-            if path == "/api/chats" or path.endswith("/restore"):
+            if path == "/api/chats" or path.startswith("/api/backups"):
+                headers = {
+                    key.lower(): value
+                    for key, value in request["headers"].items()
+                }
                 browser_events.append({
+                    "event": "request",
                     "request_id": event["requestId"],
                     "wall_time": event["wallTime"],
+                    "timestamp": event["timestamp"],
                     "url": request["url"],
                     "method": request["method"],
-                    "agent_id": request["headers"].get("X-Agent-Id"),
-                    "setup": request["headers"].get("X-Restore-Setup"),
+                    "agent_id": headers.get("x-agent-id"),
+                    "setup": headers.get("x-restore-setup"),
+                    "client_id": headers.get("x-restore-trace"),
                     "initiator": event.get("initiator"),
                 })
 
         cdp.on("Network.requestWillBeSent", record_request)
+
+        def record_response(event):
+            response = event["response"]
+            path = urlsplit(response["url"]).path
+            if path == "/api/chats" or path.startswith("/api/backups"):
+                browser_events.append({
+                    "event": "response",
+                    "request_id": event["requestId"],
+                    "timestamp": event["timestamp"],
+                    "status": response["status"],
+                    "url": response["url"],
+                })
+
+        cdp.on("Network.responseReceived", record_response)
     page.context.tracing.start(
         screenshots=True, snapshots=True, sources=True,
     )
     try:
         marker.write_text(original, encoding="utf-8")
         _json(page.request.put(timezone_url, data={"timezone": "UTC"}))
+        mark("navigation:enter")
         page.goto(f"{config.base_url}/backups", wait_until="domcontentloaded")
+        mark("navigation:exit")
         # Load a real workspace without making a model/provider request.
         profiles = json.loads(
             (working / "config.json").read_text("utf-8"),
         )["agents"]["profiles"]
         evidence["preloaded_agents"] = list(profiles)
+        mark("warmup:enter")
         for agent_id in profiles:
             status = page.evaluate("""async (agentId) => {
                 const r = await fetch('/api/chats', {
@@ -120,11 +168,14 @@ def run_backup_roundtrip(backups):
                 return {status: r.status, body: await r.text()};
             }""", agent_id)
             assert status["status"] == 200, status
+        mark("warmup:exit")
+        mark("archive:enter")
         meta = (
             backups.import_archive(imported) if imported
             else backups.create_completed_backup(name)
         )
         backup_ids.append(meta["id"])
+        mark("archive:exit")
         if exported:
             source = Path(os.environ["QWENPAW_BACKUP_DIR"]) / (
                 meta["id"] + ".zip"
@@ -145,7 +196,9 @@ def run_backup_roundtrip(backups):
         ))
         assert marker.read_text("utf-8") != original
         assert _json(page.request.get(timezone_url))["timezone"] != "UTC"
+        mark("prepare_restore:enter")
         confirm = backups.prepare_restore(name)
+        mark("prepare_restore:exit")
         if probe is not None:
             # Prevent the normal poller from contaminating the control.
             # The explicit reload uses a header to pass this routing gate.
@@ -170,7 +223,9 @@ def run_backup_roundtrip(backups):
             ),
             timeout=120000,
         ) as restored:
+            mark("restore_click:enter")
             confirm.click()
+            mark("restore_click:exit")
             if probe is not None:
                 _wait(page, (probe / "ready").exists, "post-probe barrier")
                 if scenario == "reload":
@@ -187,6 +242,7 @@ def run_backup_roundtrip(backups):
                     assert evidence["reload"]["status"] == 200, evidence
                 (probe / "release").touch()
         response = restored.value
+        mark("restore_response")
         evidence["restore_status"] = response.status
         evidence["restore_body"] = response.text()
         assert response.ok, evidence

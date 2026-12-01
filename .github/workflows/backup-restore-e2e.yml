@@ -9,7 +9,7 @@ on:
         required: true
       suspect_ref:
         description: Suspect merged commit (its first parent is also tested)
-        default: '903d64b10'
+        default: '4179082b8'
         required: true
       target_ref:
         description: Reported failing reference
@@ -22,7 +22,11 @@ on:
         default: windows
       repetitions:
         description: Natural roundtrips per version/platform (1-20)
-        default: '10'
+        default: '3'
+      serial:
+        description: Interleave versions on one Windows runner and sandbox path
+        type: boolean
+        default: true
       diagnostic:
         description: Also run post-probe control and browser reload scenarios
         type: boolean
@@ -50,6 +54,7 @@ jobs:
     outputs:
       matrix: ${{ steps.refs.outputs.matrix }}
       fixture_sha: ${{ steps.refs.outputs.fixture_sha }}
+      refs: ${{ steps.refs.outputs.refs }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,7 +64,7 @@ jobs:
         shell: python
         env:
           BASELINE: ${{ inputs.baseline_ref || '28f00a679' }}
-          SUSPECT: ${{ inputs.suspect_ref || '903d64b10' }}
+          SUSPECT: ${{ inputs.suspect_ref || '4179082b8' }}
           TARGET: ${{ inputs.target_ref || '0853f0cad' }}
           PLATFORMS: ${{ inputs.platforms || 'windows' }}
         run: |
@@ -76,11 +81,13 @@ jobs:
           if os.environ["PLATFORMS"] == "all":
               platforms += ["macos-latest", "ubuntu-latest"]
           include = []
+          resolved = []
           for label, ref in refs:
               sha = subprocess.check_output([
                   "git", "rev-parse", "--verify", "--end-of-options",
                   ref + "^{commit}",
               ], text=True).strip()
+              resolved.append({"label": label, "sha": sha})
               if label == "target":
                   with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                       output.write("fixture_sha=" + sha + "\n")
@@ -88,6 +95,7 @@ jobs:
                   include.append({"label": label, "sha": sha, "os": platform})
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("matrix=" + json.dumps({"include": include}) + "\n")
+              output.write("refs=" + json.dumps(resolved) + "\n")
 
   fixture:
     needs: resolve
@@ -147,7 +155,100 @@ jobs:
             !fixture-evidence/**/sandbox/**
           retention-days: 14
 
+  serial:
+    if: ${{ github.event_name == 'push' || inputs.serial }}
+    needs: [resolve, fixture]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: source/.nvmrc
+      - name: Install browser harness
+        run: |
+          python -m pip install -r harness/e2e/requirements.txt
+          python -m playwright install chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-backup
+          path: shared
+      - name: Interleave versions with one workspace path
+        shell: python
+        env:
+          REFS: ${{ needs.resolve.outputs.refs }}
+          REPETITIONS: ${{ inputs.repetitions || '3' }}
+          AGENTS: ${{ inputs.agents || '4' }}
+        run: |
+          import json
+          import os
+          import pathlib
+          import shutil
+          import subprocess
+          import sys
+          root = pathlib.Path.cwd()
+          source = root / "source"
+          refs = json.loads(os.environ["REFS"])
+          count = int(os.environ["REPETITIONS"])
+          if not 1 <= count <= 20:
+              raise ValueError("repetitions must be between 1 and 20")
+          failed = False
+          for iteration in range(count):
+              for ref in refs:
+                  subprocess.run([
+                      "git", "checkout", "--detach", ref["sha"],
+                  ], cwd=source, check=True)
+                  subprocess.run([
+                      sys.executable, "-m", "pip", "install", "-e", ".",
+                  ], cwd=source, check=True)
+                  subprocess.run([
+                      shutil.which("npm"), "ci",
+                  ], cwd=source / "console", check=True)
+                  label = ref["label"] + "-" + str(iteration)
+                  status = subprocess.call([
+                      sys.executable,
+                      str(root / "harness/scripts/e2e/backup_restore.py"),
+                      "--source", str(source),
+                      "--output", str(root / "evidence" / label),
+                      "--agents", os.environ["AGENTS"],
+                      "--reuse-sandbox",
+                      "--import-backup",
+                      str(root / "shared/shared-backup.zip"),
+                  ])
+                  failed = failed or status != 0
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                      f.write(f"- {label}: {ref['sha']}, exit={status}\n")
+          sys.exit(int(failed))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: serial-text
+          path: |
+            evidence/**/*.json
+            evidence/**/*.jsonl
+            evidence/**/*.log
+            evidence/**/pip-freeze.txt
+            !evidence/shared-sandbox/**
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: serial-evidence
+          path: |
+            evidence/
+            !evidence/shared-sandbox/**
+          retention-days: 14
   compare:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.serial }}
     needs: [resolve, fixture]
     name: ${{ matrix.os }} / ${{ matrix.label }}
     runs-on: ${{ matrix.os }}

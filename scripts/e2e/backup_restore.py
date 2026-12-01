@@ -101,7 +101,15 @@ def seed(root, agent_count=1):
 def run_once(args, number):
     output = args.output / f"{args.scenario}-{number}"
     output.mkdir(parents=True, exist_ok=False)
-    root = output / "sandbox"
+    root = (
+        args.output.parent / "shared-sandbox"
+        if args.reuse_sandbox
+        else output / "sandbox"
+    )
+    if root.exists():
+        if not (root / ".backup-restore-e2e").is_file():
+            raise RuntimeError("Refusing to reset an unmarked sandbox")
+        shutil.rmtree(root)
     root.mkdir()
     working = seed(root, args.agents)
     env = {
@@ -241,6 +249,7 @@ def main():
     )
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--agents", type=int, default=1)
+    parser.add_argument("--reuse-sandbox", action="store_true")
     archives = parser.add_mutually_exclusive_group()
     archives.add_argument("--import-backup", type=Path)
     archives.add_argument("--export-backup", type=Path)
@@ -272,6 +281,7 @@ def main():
         ).strip(),
         "platform": platform.platform(),
         "seed_agents": args.agents,
+        "reuse_sandbox": args.reuse_sandbox,
         "python": sys.version,
         "node": subprocess.check_output(["node", "--version"], text=True),
     }

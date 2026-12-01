@@ -14,12 +14,14 @@ import threading
 import time
 import traceback
 from contextvars import ContextVar
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
 import psutil
 
 REQUEST = ContextVar("restore_probe_request", default=None)
+CHAIN = ContextVar("restore_probe_chain", default=())
 
 
 def collect_handles(pid):
@@ -54,7 +56,16 @@ class RestoreProbe:
         self.lock = threading.Lock()
 
     def record(self, event, **fields):
-        record = {"event": event, "time_ns": time.time_ns(), **fields}
+        record = {
+            "event": event,
+            "time_ns": time.time_ns(),
+            "monotonic_ns": time.monotonic_ns(),
+            "pid": os.getpid(),
+            "thread": threading.get_ident(),
+            "request": REQUEST.get(),
+            "chain": CHAIN.get(),
+            **fields,
+        }
         with self.lock:
             with (self.directory / "timeline.jsonl").open(
                 "a",
@@ -62,10 +73,115 @@ class RestoreProbe:
             ) as stream:
                 stream.write(json.dumps(record, default=str) + "\n")
 
+    @contextmanager
+    def chain(self, operation):
+        """Keep causal ancestry across tasks and copied IO contexts."""
+        parents = CHAIN.get()
+        span = {
+            "id": uuid4().hex,
+            "parent_id": parents[-1]["id"] if parents else None,
+            "operation": operation,
+        }
+        token = CHAIN.set((*parents, span))
+        try:
+            yield
+        finally:
+            CHAIN.reset(token)
+
+    def link(self, operation):
+        """Decorate async observations without retaining runtime objects."""
+
+        def decorate(original):
+            @functools.wraps(original)
+            async def linked(*args, **kwargs):
+                with self.chain(operation):
+                    return await original(*args, **kwargs)
+
+            return linked
+
+        return decorate
+
+    def audit(self, event, args):
+        """Observe attempts only; an audit event does not prove success."""
+        if event not in ("os.rename", "sqlite3.connect"):
+            return
+        root = Path(os.environ["QWENPAW_BACKUP_E2E_ROOT"]).resolve()
+        paths = args[:2] if event == "os.rename" else args[:1]
+        if any(
+            isinstance(path, (str, bytes, os.PathLike))
+            and Path(os.fsdecode(path)).resolve().is_relative_to(root)
+            for path in paths
+        ):
+            self.record(
+                event + ":attempt",
+                paths=paths,
+                callers=[
+                    {
+                        "file": frame.filename,
+                        "line": frame.lineno,
+                        "function": frame.name,
+                    }
+                    for frame in traceback.extract_stack(limit=8)[:-1]
+                ],
+            )
+
+    @staticmethod
+    def manager_state(instance, agent_id):
+        workspace = instance.agents.get(agent_id)
+        lock = getattr(instance, "_operation_locks", {}).get(agent_id)
+        return {
+            "loaded": workspace is not None,
+            "workspace_id": id(workspace) if workspace is not None else None,
+            "operation_locked": lock.locked() if lock else False,
+            "closing": getattr(instance, "_closing", None),
+        }
+
+    def observe_service(self, cls, name):
+        original = getattr(cls, name)
+
+        @self.link("service." + name)
+        @functools.wraps(original)
+        async def observed(instance, descriptor, *args, **kwargs):
+            workspace = instance.workspace
+            fields = {
+                "agent_id": workspace.agent_id,
+                "workspace_id": id(workspace),
+                "service": descriptor.name,
+                "require_clean_stop": descriptor.require_clean_stop,
+                "reusable": descriptor.reusable,
+                "borrowed": descriptor.name in instance.reused_services,
+                "options": kwargs,
+                "source": original.__module__ + "." + original.__qualname__,
+            }
+            service = instance.services.get(descriptor.name)
+            self.record(
+                name + ":enter",
+                service_id=id(service) if service is not None else None,
+                **fields,
+            )
+            try:
+                value = await original(instance, descriptor, *args, **kwargs)
+            except BaseException:
+                self.record(
+                    name + ":error",
+                    traceback=traceback.format_exc(),
+                    **fields,
+                )
+                raise
+            service = instance.services.get(descriptor.name)
+            self.record(
+                name + ":exit",
+                service_id=id(service) if service is not None else None,
+                **fields,
+            )
+            return value
+
+        setattr(cls, name, observed)
+
     def observe_requests(self, cls):
         original = cls.__call__
 
-        async def observed(app, scope, receive, send):
+        async def attributed(app, scope, receive, send):
             if scope["type"] != "http":
                 return await original(app, scope, receive, send)
             headers = dict(scope.get("headers", []))
@@ -74,6 +190,7 @@ class RestoreProbe:
                 "path": scope["path"],
                 "method": scope["method"],
                 "agent_id": headers.get(b"x-agent-id", b"").decode(),
+                "client_id": headers.get(b"x-restore-trace", b"").decode(),
             }
             token = REQUEST.set(request)
             self.record("request:enter", request=request)
@@ -92,6 +209,10 @@ class RestoreProbe:
             finally:
                 self.record("request:exit", request=request)
                 REQUEST.reset(token)
+
+        async def observed(app, scope, receive, send):
+            with self.chain("http_request"):
+                return await attributed(app, scope, receive, send)
 
         cls.__call__ = observed
 
@@ -128,9 +249,13 @@ class RestoreProbe:
     def observe_sync(self, module, name, *, barrier=False):
         original = getattr(module, name)
 
+        @self.chain("restore." + name)
         @functools.wraps(original)
         def observed(*args, **kwargs):
-            self.record(name + ":enter")
+            self.record(
+                name + ":enter",
+                source=original.__module__ + "." + original.__qualname__,
+            )
             try:
                 value = original(*args, **kwargs)
                 self.record(name + ":exit")
@@ -150,12 +275,15 @@ class RestoreProbe:
     def observe_async(self, cls, name):
         original = getattr(cls, name)
 
+        @self.link("manager." + name)
         @functools.wraps(original)
         async def observed(instance, agent_id, *args, **kwargs):
             self.record(
                 name + ":enter",
                 agent_id=agent_id,
                 request=REQUEST.get(),
+                state=self.manager_state(instance, agent_id),
+                source=original.__module__ + "." + original.__qualname__,
             )
             try:
                 value = await original(instance, agent_id, *args, **kwargs)
@@ -164,6 +292,7 @@ class RestoreProbe:
                     agent_id=agent_id,
                     loaded=agent_id in instance.agents,
                     request=REQUEST.get(),
+                    state=self.manager_state(instance, agent_id),
                 )
                 return value
             except BaseException:
@@ -171,6 +300,7 @@ class RestoreProbe:
                     name + ":error",
                     agent_id=agent_id,
                     traceback=traceback.format_exc(),
+                    state=self.manager_state(instance, agent_id),
                 )
                 raise
 
@@ -181,6 +311,7 @@ def main():
     """Instrument the isolated process and run the application CLI."""
     directory = Path(os.environ["QWENPAW_BACKUP_E2E_PROBE"])
     probe = RestoreProbe(directory)
+    sys.addaudithook(probe.audit)
     fastapi = importlib.import_module("fastapi")
     probe.observe_requests(fastapi.FastAPI)
     restore = importlib.import_module("qwenpaw.backup._ops.restore")
@@ -197,8 +328,13 @@ def main():
         "_assert_restore_targets_available",
         barrier=True,
     )
-    for name in ("_get_agent", "stop_agent"):
+    for name in ("get_agent", "_get_agent", "stop_agent", "_reload_agent"):
         probe.observe_async(manager.MultiAgentManager, name)
+    services = importlib.import_module(
+        "qwenpaw.app.workspace.service_manager",
+    )
+    for name in ("_start_service", "_stop_service"):
+        probe.observe_service(services.ServiceManager, name)
     probe.record("server_start", source=restore.__file__)
     sys.argv = [
         "qwenpaw",
