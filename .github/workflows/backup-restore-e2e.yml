@@ -180,6 +180,17 @@ jobs:
           (root / "result.md").write_text(text, encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
               f.write(text)
+      - name: Upload small diagnostic bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-restore-text-${{ matrix.label }}-${{ matrix.sha }}
+          path: |
+            evidence/**/*.json
+            evidence/**/*.jsonl
+            evidence/**/*.log
+            !evidence/**/sandbox/**
+          retention-days: 14
       - name: Upload evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4

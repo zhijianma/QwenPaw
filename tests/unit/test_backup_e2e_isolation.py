@@ -1,11 +1,45 @@
 # -*- coding: utf-8 -*-
 """Keep the browser runner's home-directory exception narrowly scoped."""
 
+import asyncio
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
 import pytest
+
+
+def test_lifecycle_observer_does_not_enumerate_handles(tmp_path, monkeypatch):
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "scripts/e2e/backup_restore_server.py"
+    )
+    spec = importlib.util.spec_from_file_location("restore_probe", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    probe = module.RestoreProbe(tmp_path)
+    monkeypatch.setattr(
+        probe,
+        "handles",
+        lambda: pytest.fail("Blocking scan in event loop"),
+    )
+
+    class Manager:
+        agents = {"default": object()}
+
+        async def stop_agent(self, agent_id):
+            self.agents.pop(agent_id)
+            return True
+
+    probe.observe_async(Manager, "stop_agent")
+    assert asyncio.run(Manager().stop_agent("default")) is True
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "timeline.jsonl").read_text().splitlines()
+    ]
+    assert events[-1]["event"] == "stop_agent:exit"
+    assert events[-1]["loaded"] is False
 
 
 @pytest.mark.parametrize("marked,in_reports", [(False, True), (True, False)])

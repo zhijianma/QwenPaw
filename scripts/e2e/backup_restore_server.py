@@ -8,6 +8,7 @@ import importlib
 import json
 import os
 import runpy
+import subprocess
 import sys
 import threading
 import time
@@ -15,6 +16,30 @@ import traceback
 from pathlib import Path
 
 import psutil
+
+
+def collect_handles(pid):
+    root = os.environ["QWENPAW_BACKUP_E2E_ROOT"]
+    owner = psutil.Process(pid)
+    result = []
+    for process in [owner, *owner.children(recursive=True)]:
+        try:
+            result.append(
+                {
+                    "pid": process.pid,
+                    "name": process.name(),
+                    "files": [
+                        entry.path
+                        for entry in process.open_files()
+                        if os.path.normcase(entry.path).startswith(
+                            os.path.normcase(root),
+                        )
+                    ],
+                },
+            )
+        except (psutil.Error, OSError) as exc:
+            result.append({"pid": process.pid, "error": str(exc)})
+    return result
 
 
 class RestoreProbe:
@@ -34,27 +59,18 @@ class RestoreProbe:
                 stream.write(json.dumps(record, default=str) + "\n")
 
     def handles(self):
-        root = os.environ["QWENPAW_BACKUP_E2E_ROOT"]
-        owner = psutil.Process()
-        result = []
-        for process in [owner, *owner.children(recursive=True)]:
-            try:
-                result.append(
-                    {
-                        "pid": process.pid,
-                        "name": process.name(),
-                        "files": [
-                            entry.path
-                            for entry in process.open_files()
-                            if os.path.normcase(entry.path).startswith(
-                                os.path.normcase(root),
-                            )
-                        ],
-                    },
-                )
-            except (psutil.Error, OSError) as exc:
-                result.append({"pid": process.pid, "error": str(exc)})
-        return result
+        """Bound Windows enumeration without blocking the event loop."""
+        try:
+            sampled = subprocess.run(
+                [sys.executable, __file__, "--handles", str(os.getpid())],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=True,
+            )
+            return json.loads(sampled.stdout)
+        except (subprocess.SubprocessError, ValueError, OSError) as exc:
+            return [{"error": type(exc).__name__, "complete": False}]
 
     def after_probe(self):
         """Pause only when the browser test explicitly arms the barrier."""
@@ -106,7 +122,6 @@ class RestoreProbe:
                     name + ":exit",
                     agent_id=agent_id,
                     loaded=agent_id in instance.agents,
-                    handles=self.handles(),
                 )
                 return value
             except BaseException:
@@ -150,4 +165,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--handles":
+        print(json.dumps(collect_handles(int(sys.argv[2]))))
+    else:
+        main()
