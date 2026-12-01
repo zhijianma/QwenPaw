@@ -1,0 +1,49 @@
+name: Windows clipboard release diagnostic
+on:
+  push:
+    branches: [diag/windows-clipboard-release]
+permissions:
+  contents: read
+jobs:
+  paste:
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [v2.2.2.post1, v2.3.0, v2.3.0.post1]
+        surface: [browser, desktop]
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download published Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ matrix.release }}
+        run: |
+          gh release download $env:RELEASE -R agentscope-ai/QwenPaw -p '*Windows-setup.exe' -D dist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ComputerInfo | Select-Object WindowsProductName, OsBuildNumber
+      - name: Install on D and launch the installed desktop
+        run: |
+          $launcher = Get-Content scripts/verify/launch_tauri_windows.ps1 -Raw
+          $launcher = $launcher.Replace('-ArgumentList "/S"', '-ArgumentList "/S", "/D=D:\QwenPaw"')
+          $launcher = $launcher.Replace('$candidateRoots = @(', '$candidateRoots = @("D:\QwenPaw",')
+          Invoke-Expression $launcher
+          if (!(Test-Path 'D:\QwenPaw\qwenpaw-desktop.exe')) { throw 'D drive installation not verified' }
+      - name: Install diagnostic dependencies
+        run: python -m pip install "playwright>=1.40,<1.62" pillow pywin32
+      - name: Paste through the real UI
+        env:
+          SURFACE: ${{ matrix.surface }}
+          PYTHONUNBUFFERED: '1'
+          PYTHONIOENCODING: utf-8
+        run: python scripts/verify/windows_clipboard_diagnostic.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clipboard-${{ matrix.release }}-${{ matrix.surface }}
+          path: diagnostic-result/
+          if-no-files-found: ignore
