@@ -200,3 +200,77 @@ def test_cli_preserves_matrix_identity(runner, tmp_path):
     assert summary["tier"] == "unit"
     assert summary["enforce_budget"] is False
     assert (output / "pip-freeze.txt").is_file()
+
+
+def test_partitions_are_disjoint_and_exhaustive(runner):
+    files = ["a.py", "b.py", "c.py", "d.py"]
+    parts = runner.partition_files(
+        files,
+        ["a.py", "b.py"],
+        ["a.py", "c.py"],
+        workers=2,
+    )
+    observed = [name for part in parts for name in part["files"]]
+    assert sorted(observed) == files
+    assert len(set(observed)) == len(observed)
+    for part in parts:
+        for name in part["files"]:
+            assert part["collect_coverage"] == (name in ("a.py", "b.py"))
+            assert part["workers"] == (1 if name in ("a.py", "c.py") else 2)
+
+
+@pytest.mark.parametrize(
+    "files, coverage, serial",
+    [
+        ([], [], []),
+        (["a.py", "a.py"], [], []),
+        (["a.py"], ["unknown.py"], []),
+        (["a.py"], [], ["unknown.py"]),
+        (["a.py"], ["a.py", "a.py"], []),
+    ],
+)
+def test_invalid_partitions_fail(runner, files, coverage, serial):
+    with pytest.raises(ValueError):
+        runner.partition_files(files, coverage, serial)
+
+
+def test_partitioned_nodes_must_match_original_exactly(runner):
+    expected = ["a.py::test_x[space value]", "b.py::test_y[中文]"]
+    runner.validate_nodes(expected, [[expected[0]], [expected[1]]])
+    for groups in (
+        [[expected[0]]],
+        [expected, [expected[0]]],
+        [expected + ["other.py::test_extra"]],
+        [],
+    ):
+        with pytest.raises(ValueError):
+            runner.validate_nodes(expected, groups)
+
+
+def test_noncoverage_segment_clears_subprocess_tracing(runner, tmp_path):
+    segment = runner.make_pytest_segment(
+        ["a.py"],
+        "unit",
+        tmp_path,
+        core="none",
+        workers=1,
+    )
+    for key in (
+        "COV_CORE_SOURCE",
+        "COV_CORE_CONFIG",
+        "COV_CORE_DATAFILE",
+        "COV_CORE_BRANCH",
+        "COVERAGE_PROCESS_START",
+    ):
+        assert key in segment.env and segment.env[key] is None
+
+
+def test_benchmark_interleaves_three_repeats_per_supported_core(runner):
+    for version, expected in (
+        ((3, 11), {"none", "ctrace"}),
+        ((3, 13), {"none", "ctrace", "sysmon"}),
+    ):
+        rounds = runner.benchmark_rounds(version)
+        assert len(rounds) == 3
+        assert all(set(cores) == expected for cores in rounds)
+        assert rounds[0] != rounds[1]

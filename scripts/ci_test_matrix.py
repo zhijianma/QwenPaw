@@ -15,6 +15,61 @@ import time
 import pytest
 
 
+def benchmark_rounds(version):
+    """Rotate core order to expose warm-up and runner-load effects."""
+    cores = ["none", "ctrace"]
+    if version >= (3, 13):
+        cores.append("sysmon")
+    return [
+        cores[index % len(cores) :] + cores[: index % len(cores)]
+        for index in range(3)
+    ]
+
+
+def partition_files(all_files, coverage_files, serial_files, *, workers=1):
+    """Partition whole files without changing their fixture lifetime."""
+    for files in (all_files, coverage_files, serial_files):
+        if len(files) != len(set(files)):
+            raise ValueError("Duplicate test files")
+    known = set(all_files)
+    if not known:
+        raise ValueError("Empty test file collection")
+    covered, serial = set(coverage_files), set(serial_files)
+    if (covered | serial) - known:
+        raise ValueError("Policy contains unknown test files")
+    partitions = []
+    for collect_coverage in (True, False):
+        for sequential in (True, False):
+            files = [
+                name
+                for name in all_files
+                if (name in covered) == collect_coverage
+                and (name in serial) == sequential
+            ]
+            if files:
+                partitions.append(
+                    {
+                        "files": files,
+                        "collect_coverage": collect_coverage,
+                        "workers": 1 if sequential else workers,
+                    },
+                )
+    return partitions
+
+
+def validate_nodes(expected, groups):
+    """Reject missing, unexpected and duplicate execution identities."""
+    actual = [node for group in groups for node in group]
+    if not expected or len(expected) != len(set(expected)):
+        raise ValueError("Invalid original node collection")
+    if len(actual) != len(set(actual)):
+        raise ValueError("Duplicate nodes across execution partitions")
+    missing = set(expected) - set(actual)
+    extra = set(actual) - set(expected)
+    if missing or extra:
+        raise ValueError(f"Node mismatch: missing={missing}, extra={extra}")
+
+
 def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
     """Build a measured pytest invocation without shell argument quoting."""
     artifact_dir = artifact_dir.resolve()
@@ -31,6 +86,11 @@ def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
         "COVERAGE_FILE": None,
         "COVERAGE_CORE": None,
         "QWENPAW_INTEGRATION_COVERAGE": None,
+        "COV_CORE_SOURCE": None,
+        "COV_CORE_CONFIG": None,
+        "COV_CORE_DATAFILE": None,
+        "COV_CORE_BRANCH": None,
+        "COV_CORE_CONTEXT": None,
     }
     if workers != 1:
         arguments += ["-n", str(workers), "--dist=loadscope"]
@@ -223,8 +283,34 @@ def main(argv=None):
     parser.add_argument("--workers", default="1")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--diagnostic", action="store_true")
+    parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args(argv)
+    if args.benchmark:
+        if not args.diagnostic or args.tier != "unit":
+            parser.error("--benchmark requires diagnostic unit samples")
+        results = []
+        for repeat, cores in enumerate(benchmark_rounds(sys.version_info[:2])):
+            for core in cores:
+                results.append(
+                    main(
+                        [
+                            "--tier",
+                            args.tier,
+                            "--os",
+                            args.os,
+                            "--core",
+                            core,
+                            "--workers",
+                            args.workers,
+                            "--diagnostic",
+                            "--output",
+                            str(args.output / f"repeat-{repeat}-{core}"),
+                            *args.files,
+                        ],
+                    ),
+                )
+        return int(any(results))
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / "pip-freeze.txt").open("w", encoding="utf-8") as out:
         subprocess.run(

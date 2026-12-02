@@ -66,6 +66,7 @@ on:
         options:
           - 'none'
           - 'reference'
+          - 'sample'
 
 jobs:
   unit-tests:
@@ -154,6 +155,23 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.unit
         run: |
+          if [ "${{ inputs.diagnostic }}" = "sample" ]; then
+            if [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
+              exit 0
+            fi
+            python -m scripts.ci_test_matrix --tier unit \
+              --os "${{ matrix.os }}" --diagnostic --benchmark \
+              --output artifacts/test-performance/unit \
+              tests/unit/security/tool_guard/test_engine.py \
+              tests/unit/agents/test_prompt_sections.py \
+              tests/unit/channels/test_channel_host.py::test_failed_worker_update_restores_usable_source_and_config \
+              tests/unit/channels/test_channel_host.py::test_preparation_cancellation_retains_custody_and_rejects_changed_source \
+              tests/unit/plugins/test_plugin_process.py::test_shared_upgrade_replaces_provider_or_restores_exact_old_tree \
+              tests/unit/plugins/test_plugin_process.py::test_cancelled_payload_write_retains_cleanup_until_retry \
+              tests/unit/cli/test_shutdown_deadline_integration.py \
+              tests/unit/agents/acp/test_acp_service.py
+            exit $?
+          fi
           if [ "${{ inputs.diagnostic }}" = "reference" ]; then
             python -m scripts.ci_test_matrix --tier unit \
               --os "${{ matrix.os }}" --core ctrace --diagnostic \
@@ -174,7 +192,7 @@ jobs:
           fi
 
       - name: Upload unit timing reference
-        if: always() && inputs.diagnostic == 'reference'
+        if: always() && (inputs.diagnostic == 'reference' || (inputs.diagnostic == 'sample' && matrix.os == 'ubuntu-latest'))
         uses: actions/upload-artifact@v4
         with:
           name: test-performance-unit-${{ matrix.os }}-py${{ matrix.python-version }}
@@ -198,7 +216,7 @@ jobs:
           include-hidden-files: true
 
   contract-tests:
-    if: inputs.diagnostic != 'reference'
+    if: (inputs.diagnostic == 'none' || !inputs.diagnostic)
     name: Contract Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -299,6 +317,7 @@ jobs:
           include-hidden-files: true
 
   integrated-tests:
+    if: inputs.diagnostic != 'sample'
     name: Integrated Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -517,7 +536,7 @@ jobs:
   # would silently drag in 12 slash_commands cases that carry a
   # priority marker but no integration marker.
   e2e-p0:
-    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
+    if: inputs.form != 'release' && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -525,7 +544,7 @@ jobs:
     secrets: inherit
 
   e2e-p1:
-    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
+    if: inputs.form != 'release' && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p1'
@@ -533,7 +552,7 @@ jobs:
     secrets: inherit
 
   e2e-p2:
-    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
+    if: inputs.form != 'release' && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p2'
@@ -553,7 +572,7 @@ jobs:
   # cases was an implementation split by Qin Qiong, tacitly accepted, never an
   # explicit maintainer decision (the old comment claimed otherwise).
   e2e-release-gate:
-    if: inputs.form == 'release' && inputs.diagnostic != 'reference'
+    if: inputs.form == 'release' && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -562,7 +581,7 @@ jobs:
     secrets: inherit
 
   e2e-release-watch:
-    if: inputs.form == 'release' && inputs.diagnostic != 'reference'
+    if: inputs.form == 'release' && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -571,7 +590,7 @@ jobs:
     secrets: inherit
 
   frontend-tests:
-    if: inputs.diagnostic != 'reference'
+    if: (inputs.diagnostic == 'none' || !inputs.diagnostic)
     name: Frontend Tests (Vitest)
     runs-on: ubuntu-latest
     defaults:
@@ -623,7 +642,7 @@ jobs:
   coverage-report:
     name: Coverage Report
     needs: [unit-tests, contract-tests, integrated-tests, e2e-p0, e2e-p1, e2e-p2, frontend-tests]
-    if: always() && inputs.diagnostic != 'reference'
+    if: always() && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
@@ -816,7 +835,7 @@ jobs:
   test-summary:
     name: Test Summary
     needs: [unit-tests, contract-tests, integrated-tests, e2e-p0, e2e-p1, e2e-p2, e2e-release-gate, e2e-release-watch, frontend-tests, coverage-report]
-    if: always() && inputs.diagnostic != 'reference'
+    if: always() && (inputs.diagnostic == 'none' || !inputs.diagnostic)
     runs-on: ubuntu-latest
     steps:
       - name: Check test results
