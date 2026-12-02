@@ -317,6 +317,7 @@ def test_partitioned_real_execution_matches_full_collection(runner, tmp_path):
         core="none",
         workers=1,
     )
+    segment.argv.extend(["--rootdir", str(tmp_path)])
     assert runner.run_segments([segment], original) == 0
     output = tmp_path / "partitioned"
     segments = runner.build_segments(
@@ -325,6 +326,8 @@ def test_partitioned_real_execution_matches_full_collection(runner, tmp_path):
         output,
         "ctrace",
     )
+    for segment in segments:
+        segment.argv.extend(["--rootdir", str(tmp_path)])
     assert runner.run_segments(segments, output) == 0
     runner.validate_nodes(
         json.loads((original / "nodes.json").read_text()),
@@ -727,6 +730,7 @@ def test_parallel_segments_isolate_default_runtime_state(runner, tmp_path):
         core="none",
         workers=2,
     )
+    segment.argv.extend(["--rootdir", str(tmp_path)])
     assert runner.run_segments([segment], output) == 0
     owners = list(output.glob("runtime-state/*/working/owner.txt"))
     assert len(owners) == 2
