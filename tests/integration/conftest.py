@@ -13,9 +13,11 @@ When set, ``pytest_sessionstart`` writes a coverage rcfile under
 (``…/src/qwenpaw``); the app subprocess runs with
 ``COVERAGE_PROCESS_START`` / ``COVERAGE_FILE`` so the child traces
 that tree. The fixture stops the app with **SIGINT** first so coverage
-can flush (SIGTERM often yields empty data). After the session, files
-under ``.integration_coverage/`` are combined and HTML is written to
-``htmlcov-integration/``. Run integration tests without ``--cov`` from
+can flush (SIGTERM often yields empty data). Each attempt must save its own
+parent-process data; forced shutdown is a coverage failure. After the session,
+files under ``.integration_coverage/`` are combined and HTML is written to
+``htmlcov-integration/`` unless the CI matrix owns the final report.
+Run integration tests without ``--cov`` from
 pytest-cov (or use ``--no-cov``) so the parent process does not enforce
 ``fail_under`` on near-zero host-process coverage.
 
@@ -41,6 +43,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +51,7 @@ from typing import Any
 
 import httpx
 import pytest
+from coverage import CoverageData
 
 from tests.integration.helpers import (
     app_startup_wait_timeout,
@@ -101,22 +105,67 @@ def _integration_coverage_requested() -> bool:
     )
 
 
+def _shutdown_app(proc, tee_thread, coverage_base=None) -> None:
+    """Stop the app and require its own complete coverage before combining."""
+    forced = False
+    try:
+        if proc.poll() is None:
+            try:
+                if sys.platform == "win32":
+                    if _integration_coverage_requested():
+                        proc.send_signal(signal.CTRL_BREAK_EVENT)
+                    else:
+                        proc.terminate()
+                else:
+                    proc.send_signal(signal.SIGINT)
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                forced = True
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+    finally:
+        tee_thread.join(timeout=2)
+    if not _integration_coverage_requested():
+        return
+    assert not forced, f"App PID {proc.pid} forced shutdown lost coverage"
+    assert coverage_base is not None, "Missing app coverage identity"
+    # Parallel coverage filenames encode the emitting PID.
+    # The attempt token excludes prior retries; the PID excludes descendants.
+    files = list(
+        coverage_base.parent.glob(
+            f"{coverage_base.name}.*.pid{proc.pid}.*",
+        ),
+    )
+    assert files, f"Missing coverage for app PID {proc.pid}: {coverage_base}"
+    for path in files:
+        data = CoverageData(basename=str(path))
+        data.read()
+        assert any(
+            data.lines(name) for name in data.measured_files()
+        ), f"Empty coverage for app PID {proc.pid}: {path}"
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     """Prepare directory and config for subprocess coverage when requested."""
     global _INTEGRATION_COVERAGE_DIR
     if not _integration_coverage_requested():
         return
     root = Path(session.config.rootpath).resolve()
-    _INTEGRATION_COVERAGE_DIR = integration_coverage_directory(root)
-    _INTEGRATION_COVERAGE_DIR.mkdir(parents=True, exist_ok=True)
+    coverage_dir = integration_coverage_directory(root)
+    _INTEGRATION_COVERAGE_DIR = coverage_dir
+    coverage_dir.mkdir(parents=True, exist_ok=True)
     if not os.environ.get("PYTEST_XDIST_WORKER"):
-        for p in _INTEGRATION_COVERAGE_DIR.glob(
+        for p in coverage_dir.glob(
             f"{_COVERAGE_SUBPROC_BASENAME}*",
         ):
             p.unlink(missing_ok=True)
     _write_integration_subprocess_rc(
         root,
-        _INTEGRATION_COVERAGE_DIR / _COVERAGE_RCFILE_NAME,
+        coverage_dir / _COVERAGE_RCFILE_NAME,
     )
 
 
@@ -161,6 +210,11 @@ def pytest_sessionfinish(  # pylint: disable=unused-argument
             f"{combine.stdout}\n{combine.stderr}",
             flush=True,
         )
+        if not session.exitstatus:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        return
+
+    if os.environ.get("QWENPAW_TEST_ARTIFACT_DIR"):
         return
 
     root = Path(session.config.rootpath).resolve()
@@ -372,18 +426,17 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
     if extra_env:
         env.update({str(k): str(v) for k, v in extra_env.items()})
 
+    coverage_dir = None
     if _integration_coverage_requested():
-        if _INTEGRATION_COVERAGE_DIR is None:
+        coverage_dir = _INTEGRATION_COVERAGE_DIR
+        if coverage_dir is None:
             raise AssertionError(
                 "QWENPAW_INTEGRATION_COVERAGE is set but coverage dir was not "
                 "initialised (pytest_sessionstart should create "
                 ".integration_coverage/).",
             )
-        rcfile = _INTEGRATION_COVERAGE_DIR / _COVERAGE_RCFILE_NAME
+        rcfile = coverage_dir / _COVERAGE_RCFILE_NAME
         env["COVERAGE_PROCESS_START"] = str(rcfile.resolve())
-        env["COVERAGE_FILE"] = str(
-            _INTEGRATION_COVERAGE_DIR / _COVERAGE_SUBPROC_BASENAME,
-        )
 
     logs: list[str] = []
     # Windows + subprocess coverage: create a new process group so the
@@ -392,35 +445,6 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
     popen_kwargs: dict[str, Any] = {}
     if sys.platform == "win32" and _integration_coverage_requested():
         popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-
-    def _shutdown_app(proc, tee_thread) -> None:
-        """Stop a launched app process; SIGINT on POSIX flushes coverage."""
-        if proc.poll() is None:
-            # On POSIX, SIGINT lets uvicorn shut down cleanly so
-            # subprocess coverage data flushes (SIGTERM often skips
-            # atexit / data-file write). On Windows, SIGINT is not
-            # delivered reliably to subprocesses; when subprocess
-            # coverage is enabled we create the child with
-            # CREATE_NEW_PROCESS_GROUP and send CTRL_BREAK_EVENT so
-            # the child can run atexit / flush coverage data.
-            # Without coverage we use terminate() for fast shutdown.
-            try:
-                if sys.platform == "win32":
-                    if _integration_coverage_requested():
-                        proc.send_signal(signal.CTRL_BREAK_EVENT)
-                    else:
-                        proc.terminate()
-                else:
-                    proc.send_signal(signal.SIGINT)
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=5)
-        tee_thread.join(timeout=2)
 
     # 15s default lets cold-start endpoints (ACP getter, heartbeat)
     # finish without hiding real deadlocks; 30s in coverage mode
@@ -436,6 +460,12 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
     max_attempts = 3
     port = _find_free_port(host)
     while True:
+        coverage_base = None
+        if coverage_dir is not None:
+            coverage_base = coverage_dir / (
+                f"{_COVERAGE_SUBPROC_BASENAME}.{uuid.uuid4().hex}"
+            )
+            env["COVERAGE_FILE"] = str(coverage_base)
         # Not a ``with`` block: the retry loop owns the process lifetime
         # across attempts and hands the surviving process to the fixture
         # teardown below.
@@ -513,7 +543,7 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
             else f"last_error={last_error}"
         )
         logs_tail = "".join(logs)[-4000:]
-        _shutdown_app(process, log_thread)
+        _shutdown_app(process, log_thread, coverage_base)
         max_attempts -= 1
         if max_attempts <= 0:
             raise AssertionError(
@@ -536,7 +566,7 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
         )
     finally:
         client.close()
-        _shutdown_app(process, log_thread)
+        _shutdown_app(process, log_thread, coverage_base)
 
 
 @pytest.fixture(scope="module")
