@@ -2727,6 +2727,7 @@
         "tests/integration/test_chrome_native_host_install.py",
         "tests/integration/test_cli_doctor_checks_module.py",
         "tests/integration/test_cli_update_module.py",
+        "tests/integration/test_contract_batch_config.py",
         "tests/integration/test_driver_mcp_approval_level_policy.py",
         "tests/integration/test_driver_mcp_env_ref_flow.py",
         "tests/integration/test_driver_mcp_http_flow.py",
@@ -2901,6 +2902,10 @@
         "tests/integration/test_workspace_router_files.py": {
           "reason": "Native backend filesystem, credential, subprocess and executable-path behavior through public endpoints",
           "evidence": "tests/integration/conftest.py; tests/integration/helpers.py; full native reference run 46806739945; selected replay pending"
+        },
+        "tests/integration/test_contract_batch_config.py": {
+          "reason": "Native deny-path capability contract through the public configuration endpoint",
+          "evidence": "test_deny_paths_protection_reports_platform_capability; Windows reference 46806739945 covers config.py 1501,1503-1505 and windows_unelevated_sandbox.py 2808; selected run 46824014249 executes this node in untraced segment-1; native replay still pending"
         }
       },
       "budget_seconds": 1800,
