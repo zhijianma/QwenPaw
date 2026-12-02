@@ -38,13 +38,13 @@ async def discover(host, tmp_path, monkeypatch, driver, names, display=""):
     return await manager.list_capabilities()
 
 
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        (
-            "-MCP__get_consensus_forecast",
-            "-MCP__get_consensus_forecast",
-        ),
+async def test_sanitize_tool_name(
+    tmp_path,
+    monkeypatch,
+    mcp_runtime_host,
+) -> None:
+    cases = [
+        ("-MCP__get_consensus_forecast", "-MCP__get_consensus_forecast"),
         ("-A__get_esg_data", "-A__get_esg_data"),
         ("-__bond_basic_info", "-__bond_basic_info"),
         ("_get_esg_data", "_get_esg_data"),
@@ -52,25 +52,17 @@ async def discover(host, tmp_path, monkeypatch, driver, names, display=""):
         ("pat.batch_plan", "pat_batch_plan"),
         ("123", "123"),
         ("", "tool"),
-    ],
-)
-async def test_sanitize_tool_name(
-    name: str,
-    expected: str,
-    tmp_path,
-    monkeypatch,
-    mcp_runtime_host,
-) -> None:
-    capability = (
-        await discover(
-            mcp_runtime_host,
-            tmp_path,
-            monkeypatch,
-            "source",
-            [name],
-        )
-    )[0]
-    assert capability.exposure.tool_name == "source__" + expected
+    ]
+    capabilities = await discover(
+        mcp_runtime_host,
+        tmp_path,
+        monkeypatch,
+        "source",
+        [name for name, _expected in cases],
+    )
+    assert sorted(cap.exposure.tool_name for cap in capabilities) == sorted(
+        f"source__{expected}" for _name, expected in cases
+    )
 
 
 @pytest.mark.parametrize(
