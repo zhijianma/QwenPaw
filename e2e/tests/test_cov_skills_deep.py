@@ -71,6 +71,7 @@ class TestSkillHubDeep:
             skill_pool_page.page.wait_for_timeout(1000)
         except Exception as exc:
             logger.warning(f"auto-sync toggle not drivable: {exc}")
+            raise
 
         log_test_step("5. Open workspace skills page and verify list")
         skills_page.open()
