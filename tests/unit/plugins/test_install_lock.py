@@ -797,6 +797,18 @@ async def test_reader_admission_waits_for_publication(tmp_path, outcome):
 import os
 import sys
 from pathlib import Path
+if os.environ.get('COVERAGE_FILE'):
+    import atexit
+    import coverage
+    tracer = coverage.Coverage(
+        data_file=os.environ['COVERAGE_FILE'],
+        data_suffix=True,
+        source=[str(Path(sys.argv[1]).resolve().parents[1])],
+        config_file=False,
+    )
+    tracer.start()
+    atexit.register(tracer.save)
+    atexit.register(tracer.stop)
 spec = importlib.util.spec_from_file_location('maintenance', sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
