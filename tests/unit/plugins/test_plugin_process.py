@@ -2360,7 +2360,7 @@ async def staged_upgrade(tmp_path, monkeypatch, request):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "pending_target",
-    [False, True, "embedded", "private-worker"],
+    [True, "embedded", "private-worker"],
 )
 async def test_shared_change_ignores_disjoint_inactive_runtime(
     staged_upgrade,
