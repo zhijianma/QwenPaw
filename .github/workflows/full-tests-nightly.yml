@@ -670,6 +670,7 @@ jobs:
           import sys
           from scripts.ci_test_matrix import (
               expected_coverage_sources, load_policy,
+              validate_coverage_metadata,
               validate_coverage_sources, validate_native_lines,
               write_report_coverage,
           )
@@ -677,6 +678,9 @@ jobs:
           root = Path.cwd()
           policy = load_policy(root / '.github/ci/test-execution-policy.json', root)
           expected = expected_coverage_sources(policy, os.environ['TEST_FORM'])
+          validate_coverage_metadata(
+              root / 'coverage-artifacts', expected, os.environ['GITHUB_SHA'],
+          )
           sources = validate_coverage_sources(root / 'coverage-artifacts', expected)
           for profile in policy['matrix_profiles']:
               required = profile.get('required_native_lines', {})

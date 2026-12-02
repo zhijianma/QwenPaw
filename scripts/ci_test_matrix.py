@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,76 @@ def load_policy(path, root, *, allow_unverified=False):
                     ):
                         raise ValueError(f"Missing native evidence: {name}")
     return policy
+
+
+def validate_coverage_metadata(directory, expected_sources, expected_sha):
+    """Require successful producer identities before accepting CI artifacts."""
+    for source in expected_sources:
+        identity = re.fullmatch(
+            r"coverage-data-(unit|contract|integration|e2e)-"
+            r"(ubuntu-latest|macos-latest|windows-latest)-"
+            r"py(\d+\.\d+)-(general|native|p0|p1|p2|releasegate|releasewatch)",
+            source,
+        )
+        if identity is None:
+            raise ValueError(f"Invalid coverage source identity: {source}")
+        tier, os_name, version, suffix = identity.groups()
+        try:
+            summary = json.loads(
+                (directory / source / "summary.json").read_text(
+                    encoding="utf-8",
+                ),
+            )
+            expected = {
+                "schema_version": 1,
+                "sha": expected_sha,
+                "tier": tier,
+                "os": os_name,
+                "test_outcome": "success",
+                "budget_outcome": "success",
+            }
+            if tier == "e2e":
+                expected["selection"] = suffix
+            if any(summary.get(k) != v for k, v in expected.items()):
+                raise ValueError("Producer identity or outcome mismatch")
+            if summary.get("enforce_budget") is not True or (
+                re.fullmatch(
+                    re.escape(version) + r"(?:\.\d+)?",
+                    summary.get("python", ""),
+                )
+                is None
+            ):
+                raise ValueError("Diagnostic or wrong Python producer")
+            if tier != "e2e":
+                integrity = json.loads(
+                    (directory / source / "integrity.json").read_text(
+                        encoding="utf-8",
+                    ),
+                )
+                sources = integrity["sources"]
+                if (
+                    type(integrity["nodes"]) is not int
+                    or integrity["nodes"] <= 0
+                    or not isinstance(sources, list)
+                    or not sources
+                    or any(
+                        not isinstance(name, str)
+                        or re.fullmatch(r"segment-\d+", name) is None
+                        for name in sources
+                    )
+                    or len(sources) != len(set(sources))
+                ):
+                    raise ValueError("Invalid partition integrity")
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
+            raise ValueError(
+                f"Invalid coverage metadata for {source}: {exc}",
+            ) from exc
 
 
 def validate_coverage_sources(directory, expected_sources):

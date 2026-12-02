@@ -65,6 +65,14 @@ def test_e2e_timer_spans_backend_preparation_and_flush():
     assert "coverage html" not in collect
     assert "coverage xml" not in collect
     assert "coverage report" not in collect
+    stage = names.index("Stage E2E coverage identity")
+    assert names.index("Enforce test execution budget") < stage
+    upload = steps[names.index("Upload E2E coverage data")]
+    assert stage < names.index("Upload E2E coverage data")
+    assert upload["with"]["path"].splitlines() == [
+        "artifacts/coverage/e2e/.coverage",
+        "artifacts/coverage/e2e/summary.json",
+    ]
 
 
 def test_frontend_budget_includes_coverage_processing():
@@ -130,5 +138,9 @@ def test_coverage_report_requires_each_form_source_before_merge():
     commands = "\n".join(step.get("run", "") for step in report["steps"])
     assert "expected_coverage_sources" in commands
     assert "validate_coverage_sources" in commands
+    assert commands.index("validate_coverage_metadata(") < commands.index(
+        "sources = validate_coverage_sources(",
+    )
+    assert "expected, os.environ['GITHUB_SHA']" in commands
     assert "validate_native_lines" in commands
     assert "No coverage data files found" not in commands

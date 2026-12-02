@@ -461,6 +461,77 @@ def test_empty_coverage_never_passes(runner, tmp_path):
         runner.validate_coverage_sources(tmp_path, [folder.name])
 
 
+@pytest.mark.parametrize("tier, suffix", [("unit", "native"), ("e2e", "p1")])
+@pytest.mark.parametrize(
+    "change",
+    [
+        None,
+        "missing",
+        "sha",
+        "tier",
+        "os",
+        "python",
+        "test_outcome",
+        "budget_outcome",
+        "enforce_budget",
+        "selection",
+        "integrity",
+        "boolean_nodes",
+    ],
+)
+def test_coverage_identity_requires_matching_successful_producer(
+    runner,
+    tmp_path,
+    tier,
+    suffix,
+    change,
+):
+    os_name = "windows-latest" if tier == "unit" else "ubuntu-latest"
+    source = f"coverage-data-{tier}-{os_name}-py3.11-{suffix}"
+    directory = tmp_path / source
+    directory.mkdir()
+    summary = {
+        "schema_version": 1,
+        "sha": "expected-sha",
+        "tier": tier,
+        "os": os_name,
+        "python": "3.11.9",
+        "selection": suffix,
+        "enforce_budget": True,
+        "test_outcome": "success",
+        "budget_outcome": "success",
+    }
+    integrity = {"nodes": 1, "sources": ["segment-0"]}
+    if change == "boolean_nodes":
+        integrity["nodes"] = True
+    elif change == "enforce_budget":
+        summary[change] = False
+    elif change not in (None, "missing", "integrity"):
+        summary[change] = "wrong"
+    if change != "missing":
+        (directory / "summary.json").write_text(json.dumps(summary))
+    if change != "integrity":
+        (directory / "integrity.json").write_text(json.dumps(integrity))
+    should_pass = (
+        change is None
+        or (tier == "unit" and change == "selection")
+        or (tier == "e2e" and change in ("integrity", "boolean_nodes"))
+    )
+    if should_pass:
+        runner.validate_coverage_metadata(
+            tmp_path,
+            [source],
+            "expected-sha",
+        )
+    else:
+        with pytest.raises(ValueError):
+            runner.validate_coverage_metadata(
+                tmp_path,
+                [source],
+                "expected-sha",
+            )
+
+
 @pytest.mark.parametrize(
     "elapsed, outcome, expected",
     [

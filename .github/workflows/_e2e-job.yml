@@ -337,12 +337,21 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      - name: Stage E2E coverage identity
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/coverage/e2e
+          cp artifacts/test-performance/e2e/summary.json artifacts/coverage/e2e/summary.json
+
       - name: Upload E2E coverage data
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-data-e2e-ubuntu-latest-py${{ inputs.python_version }}-${{ inputs.shard_suffix || 'all' }}
-          path: artifacts/coverage/e2e/.coverage
+          path: |
+            artifacts/coverage/e2e/.coverage
+            artifacts/coverage/e2e/summary.json
           retention-days: 14
           if-no-files-found: error
           include-hidden-files: true
