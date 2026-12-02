@@ -58,14 +58,16 @@ class Plugin:
     def register(self, ctx):
         def generate(call, request):
             ctx.storage.write_json("entered.json", True)
+            cancel_reported = False
             try:
                 while not ctx.storage.read_json(
                     "release.json", False
                 ):
-                    if call.cancelled:
+                    if call.cancelled and not cancel_reported:
                         ctx.storage.write_json(
                             "cancel-seen.json", True
                         )
+                        cancel_reported = True
                     time.sleep(0.01)
                 return ModelChunk(
                     (ContentBlock(text="released"),), is_last=True
