@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -215,3 +216,51 @@ def test_old_history_bottom_keeps_return_to_latest_visible(
     expect(return_to_latest).to_be_visible()
     return_to_latest.click()
     expect(page.locator("#history-1")).to_be_in_viewport()
+
+
+@pytest.mark.ui_smoke
+def test_send_accepts_ack_without_transient_disabled_state(page, monkeypatch):
+    """A missed busy flash must not add a three-second delay per message."""
+    page.set_content('''
+        <textarea class="qwenpaw-sender-input"></textarea>
+        <button class="qwenpaw-sender-actions-btn qwenpaw-btn-primary">
+            Send
+        </button>
+        <main id="messages">
+            <div data-role="assistant"
+                 class="qwenpaw-bubble qwenpaw-bubble-start">
+                stale answer <footer class="qwenpaw-bubble-footer"></footer>
+            </div>
+        </main>
+        <script>
+            document.querySelector('button').onclick = () => {
+                const text = document.querySelector('textarea').value;
+                setTimeout(() => {
+                    const user = document.createElement('div');
+                    user.id = 'owned-prompt';
+                    user.dataset.role = 'user';
+                    user.className = 'qwenpaw-bubble qwenpaw-bubble-end';
+                    user.textContent = text;
+                    const reply = document.createElement('div');
+                    reply.dataset.role = 'assistant';
+                    reply.className = 'qwenpaw-bubble qwenpaw-bubble-start';
+                    reply.textContent = 'fresh reply';
+                    document.querySelector('main').prepend(reply, user);
+                    setTimeout(() => {
+                        const footer = document.createElement('footer');
+                        footer.className = 'qwenpaw-bubble-footer';
+                        reply.append(footer);
+                    }, 500);
+                }, 200);
+            };
+        </script>
+    ''')
+    chat = ChatPage(page)
+    monkeypatch.setattr(chat, 'wait', lambda _milliseconds: None)
+    monkeypatch.setattr(chat, 'step_shot', lambda _name: None)
+    started = time.monotonic()
+    chat.send_message('owned unique prompt')
+    assert time.monotonic() - started < 2.5
+    reply = chat.wait_for_reply_to('owned unique prompt', timeout=5000)
+    expect(reply).to_contain_text('fresh reply')
+    expect(reply.locator('.qwenpaw-bubble-footer')).to_be_attached()

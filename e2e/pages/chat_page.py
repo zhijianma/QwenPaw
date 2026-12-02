@@ -626,9 +626,8 @@ class ChatPage(BasePage):
         1. Snapshot the baseline (AI / User message counts) before any DOM change.
         2. Must wait for the previous round's "button enabled" before entering the next round
            (avoid interrupting while still streaming).
-        3. After clicking send, must observe "button becomes disabled" -- the only trustworthy
-           signal that "a new round really started".
-           Not seeing disabled = this round did not take effect -> raise so the upstream test truly fails.
+        3. After clicking send, require a newly acknowledged user bubble.
+           The caller must separately wait for this prompt's completed reply.
 
         Args:
             text: message content
@@ -832,27 +831,10 @@ class ChatPage(BasePage):
             # Verify again after retry; if still failing, raise for real
             wait_for_user_message()
 
-        # ---- Soft check: try to observe the send button becoming disabled (auxiliary signal only, not enforced) ----
-        # Note: previously treating "must see disabled" as a hard condition introduced "false negatives" -- in some cases
-        # the backend responds very fast, button flashes enabled->disabled->enabled, and we miss the disabled state and error out.
-        # In fact, the user bubble appearing = the message has truly been sent; the "real start" of a new round is judged by wait_for_ai_response
-        # using "AI bubble count +1" and "content stable" -- that is the gold standard.
-        # Here we only do a best-effort observation, with timeout shortened to 3s and no error raised.
-        try:
-            self.page.wait_for_function(
-                self._JS_BTN_IS_DISABLED,
-                timeout=3000,
-            )
-            self._send_triggered_round = True
-            logger.info("[send_message] send button became disabled (round started)")
-        except (TimeoutError, AssertionError, Exception):
-            # Not seeing disabled does not mean failure -- maybe the backend was too fast, or the frontend button state machine is buggy.
-            # Delegate the "did AI actually reply" judgment fully to wait_for_ai_response.
-            self._send_triggered_round = True  # Default trust: the user bubble already appeared
-            logger.info(
-                "[send_message] send button disabled-state not observed within 3s; "
-                "trusting user-bubble signal and delegating to wait_for_ai_response"
-            )
+        # The owned user bubble acknowledges this send. A fast busy-state
+        # transition can finish before observation; waiting for it adds no
+        # assertion. Reply completion remains the caller's separate gate.
+        self._send_triggered_round = True
 
         # Screenshot: user message sent, AI about to reply
         self.step_shot("send_after_user_bubble")
@@ -1060,7 +1042,7 @@ class ChatPage(BasePage):
         # ---- Gate 0: did send actually trigger a new round ----
         if not getattr(self, "_send_triggered_round", True):
             logger.error(
-                "[wait_ai] send_message never observed send-button=disabled, "
+                "[wait_ai] send_message did not observe a user acknowledgement, "
                 "no new round was triggered. Treat as failure."
             )
             return None
