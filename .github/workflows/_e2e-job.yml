@@ -303,16 +303,13 @@ jobs:
           if compgen -G "e2e_subproc*" > /dev/null 2>&1; then
             coverage combine --data-file=e2e_subproc
             cp e2e_subproc ../artifacts/coverage/e2e/.coverage
-            coverage xml  --data-file=e2e_subproc -o ../coverage.e2e.xml    || [ "$?" -eq 2 ]
-            coverage html --data-file=e2e_subproc -d ../htmlcov-e2e         || [ "$?" -eq 2 ]
-            echo "## E2E Backend Coverage"          >> "$GITHUB_STEP_SUMMARY"
-            coverage report --data-file=e2e_subproc --fail-under=0 | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "No E2E coverage data collected"
             exit 1
           fi
           cd ..
           python -c "from pathlib import Path; from scripts.ci_test_matrix import validate_coverage_sources; validate_coverage_sources(Path('artifacts/coverage'), ['e2e'])"
+          echo "E2E coverage data validated; Full Tests renders the combined report." >> "$GITHUB_STEP_SUMMARY"
           exit "$STOP_RC"
 
       # ---- Upload artifacts ----
@@ -351,14 +348,4 @@ jobs:
         with:
           name: e2e-integration-report${{ inputs.shard_suffix != '' && format('-{0}', inputs.shard_suffix) || '' }}
           path: e2e/reports/
-          retention-days: 7
-
-      - name: Upload E2E coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-coverage-report${{ inputs.shard_suffix != '' && format('-{0}', inputs.shard_suffix) || '' }}
-          path: |
-            coverage.e2e.xml
-            htmlcov-e2e/
           retention-days: 7

@@ -60,6 +60,11 @@ def test_e2e_timer_spans_backend_preparation_and_flush():
     assert "steps.e2e_tests.outcome" in finish["env"]["TEST_OUTCOME"]
     assert "steps.e2e_coverage.outcome" in finish["env"]["TEST_OUTCOME"]
     assert "--phase finish" in finish["run"]
+    collect = steps[names.index("Stop backend and collect coverage")]["run"]
+    assert "validate_coverage_sources" in collect
+    assert "coverage html" not in collect
+    assert "coverage xml" not in collect
+    assert "coverage report" not in collect
 
 
 def test_frontend_budget_includes_coverage_processing():
