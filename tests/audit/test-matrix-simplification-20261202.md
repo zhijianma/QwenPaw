@@ -33,3 +33,13 @@ worker 保持原配置；仅移除重复准备，保留所有输入与行为断�
 - 验证：原13项通过；修改后跑全部九个直接消费者，核对节点集不变及真实SDK边界行为。
 
 - 实测结果：九个直接消费者55项通过（47.67秒）；同条件cProfile命名文件13项28.77→24.39秒，准备函数累计5.043→0.055秒。各输入节点不变，定点pre-commit通过。仅本地结果，不替代矩阵验收。
+
+## Hub最小请求的同文件重复断言
+
+- 删除：`tests/unit/hub/test_model_service_protocol.py::TestValidateRequestShape::test_minimal_body_is_accepted`。
+- 承接：同文件 `TestValidateRequestOutputLimits::test_no_limit_returns_none`。
+- 两处均为 `pr.validate_request(_body()) is None`，相同纯函数、输入和断言，class没有不同setup/fixture，self未使用；其他输入/输出限制边界全部保留。
+- 评分75/100（30+30+0+15+0），独有贡献0；功能重要，但此独立副本没有增量证据。
+- 原完整模块137项通过0.29秒；此项只清理重复，不承诺可观矩阵提速。
+
+- 删除后完整模块136项通过0.52秒，定点pre-commit通过。总时长波动大于该单条用例成本，不据此宣称提速。

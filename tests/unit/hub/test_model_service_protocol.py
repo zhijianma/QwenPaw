@@ -186,9 +186,6 @@ class TestValidateRequestShape:
         assert excinfo.value.status_code == 422
         assert excinfo.value.detail == "Unsupported model request fields"
 
-    def test_minimal_body_is_accepted(self) -> None:
-        assert pr.validate_request(_body()) is None
-
     @pytest.mark.parametrize(
         "field",
         [
