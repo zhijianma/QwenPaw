@@ -61,6 +61,17 @@ from tests.integration.helpers import (
 _INTEGRATION_COVERAGE_DIR: Path | None = None
 _COVERAGE_SUBPROC_BASENAME = "integration_subproc"
 _COVERAGE_RCFILE_NAME = "coverage_subprocess.ini"
+_APP_COVERAGE_BOOTSTRAP = """import json
+import os
+import runpy
+import sys
+from pathlib import Path
+marker = Path(sys.argv.pop(1))
+attempt = sys.argv.pop(1)
+with marker.open('x', encoding='utf-8') as stream:
+    json.dump({'attempt': attempt, 'pid': os.getpid()}, stream)
+runpy.run_module('qwenpaw', run_name='__main__', alter_sys=True)
+"""
 
 
 @pytest.fixture
@@ -133,22 +144,33 @@ def _shutdown_app(proc, tee_thread, coverage_base=None) -> None:
         return
     assert not forced, f"App PID {proc.pid} forced shutdown lost coverage"
     assert coverage_base is not None, "Missing app coverage identity"
+    marker = coverage_base.parent / f"app-identity-{coverage_base.name}.json"
+    try:
+        identity = json.loads(marker.read_text(encoding="utf-8"))
+        app_pid = identity["pid"]
+        assert identity["attempt"] == coverage_base.name
+        assert type(app_pid) is int and app_pid > 0
+    except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
+        raise AssertionError(
+            f"Invalid app coverage identity: {marker}",
+        ) from exc
     # Supported coverage versions encode a bare PID or a "pid" prefix.
-    # The attempt token excludes prior retries; the PID excludes descendants.
+    # Bind the interpreter, which can differ from Windows venv's launcher PID.
+    # The attempt token excludes prior retries; its PID excludes descendants.
     files = [
         path
-        for pid_part in (str(proc.pid), f"pid{proc.pid}")
+        for pid_part in (str(app_pid), f"pid{app_pid}")
         for path in coverage_base.parent.glob(
             f"{coverage_base.name}.*.{pid_part}.*",
         )
     ]
-    assert files, f"Missing coverage for app PID {proc.pid}: {coverage_base}"
+    assert files, f"Missing coverage for app PID {app_pid}: {coverage_base}"
     for path in files:
         data = CoverageData(basename=str(path))
         data.read()
         assert any(
             data.lines(name) for name in data.measured_files()
-        ), f"Empty coverage for app PID {proc.pid}: {path}"
+        ), f"Empty coverage for app PID {app_pid}: {path}"
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -161,6 +183,10 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     _INTEGRATION_COVERAGE_DIR = coverage_dir
     coverage_dir.mkdir(parents=True, exist_ok=True)
     if not os.environ.get("PYTEST_XDIST_WORKER"):
+        for marker in coverage_dir.glob(
+            f"app-identity-{_COVERAGE_SUBPROC_BASENAME}.*.json",
+        ):
+            marker.unlink(missing_ok=True)
         for p in coverage_dir.glob(
             f"{_COVERAGE_SUBPROC_BASENAME}*",
         ):
@@ -457,17 +483,24 @@ def app_server(  # pylint: disable=too-many-statements,too-many-branches
     # another process (e.g. a mock server in a parallel test) can steal
     # it while the app is still starting. Retry the whole launch on a
     # fresh port instead of serving requests from the wrong process.
-    app_launcher = [sys.executable, "-m", "qwenpaw"]
-
     max_attempts = 3
     port = _find_free_port(host)
     while True:
+        app_launcher = [sys.executable, "-m", "qwenpaw"]
         coverage_base = None
         if coverage_dir is not None:
             coverage_base = coverage_dir / (
                 f"{_COVERAGE_SUBPROC_BASENAME}.{uuid.uuid4().hex}"
             )
             env["COVERAGE_FILE"] = str(coverage_base)
+            marker = coverage_dir / f"app-identity-{coverage_base.name}.json"
+            app_launcher = [
+                sys.executable,
+                "-c",
+                _APP_COVERAGE_BOOTSTRAP,
+                str(marker),
+                coverage_base.name,
+            ]
         # Not a ``with`` block: the retry loop owns the process lifetime
         # across attempts and hands the surviving process to the fixture
         # teardown below.

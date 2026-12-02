@@ -99,3 +99,28 @@ The previous silent coverage loss may now expose real teardown failures on
 slow platforms; those must be fixed rather than increasing timeouts or
 accepting partial data. This change alone does not prove full matrix budgets,
 native coverage completeness, or the final same-SHA acceptance runs.
+
+## Independent batch-review corrections
+
+Review of `5003a7806` found two false-rejection cases. Both retain the original
+attempt/process ownership requirement:
+
+1. Existing allowed coverage versions can emit a bare PID filename component;
+   newer versions emit `pid<PID>`. The existing success regression now checks
+   both plus the installed library's real suffix. RED: one failed/two passed;
+   after correction the then-current module had 20 passing tests.
+2. A Windows venv launcher PID can differ from the application interpreter PID.
+   Coverage-enabled launches now exclusively create an attempt-private marker
+   from the actual interpreter before executing the original CLI via runpy.
+   Shutdown requires the exact attempt identity, positive integer interpreter
+   PID and nonempty data for that PID. Missing/mismatched identity and only
+   descendant data fail. Noncoverage keeps python -m; signals and waits remain
+   unchanged. Marker files are outside coverage's raw-file namespace.
+
+Second correction RED: five failures from missing/wrong identity and
+launcher/interpreter mismatch; GREEN: 26 tests passed. A real isolated macOS
+healthz smoke passed both tests in 16.382 seconds with marker identity, graceful
+flush and 820 nonempty source files after combine. Windows venv end-to-end is
+still unverified; simulated PID separation is not claimed as native execution.
+Evidence: `tmp/test-plan-execution/native/windows-launcher-fix.md` and
+`tmp/test-plan-execution/native/venv-launcher-smoke/`.

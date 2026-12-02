@@ -2,6 +2,7 @@
 """Tests for integration test timeout configuration."""
 
 import io
+import json
 import os
 import signal
 import subprocess
@@ -49,12 +50,29 @@ def test_coverage_directory_isolated_by_execution_segment(
     segment = tmp_path / "segment one" / "coverage"
     monkeypatch.setenv("QWENPAW_INTEGRATION_COVERAGE_DIR", str(segment))
     assert helpers.integration_coverage_directory(tmp_path) == segment
+    segment.mkdir(parents=True)
+    owned = segment / "app-identity-integration_subproc.previous.json"
+    unrelated = segment / "app-identity-unrelated.json"
+    owned.write_text("{}")
+    unrelated.write_text("{}")
+    monkeypatch.setenv("QWENPAW_INTEGRATION_COVERAGE", "1")
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    monkeypatch.setattr(conftest, "_INTEGRATION_COVERAGE_DIR", None)
+    conftest.pytest_sessionstart(
+        SimpleNamespace(config=SimpleNamespace(rootpath=tmp_path)),
+    )
+    assert not owned.exists()
+    assert unrelated.exists()
 
 
 def _coverage_file(base, *, lines=True, suffix=True):
     data = CoverageData(basename=str(base), suffix=suffix)
     data.add_lines({str(base.parent / "app.py"): {1} if lines else set()})
     data.write()
+    (base.parent / f"app-identity-{base.name}.json").write_text(
+        json.dumps({"attempt": base.name, "pid": os.getpid()}),
+        encoding="utf-8",
+    )
     return data.data_filename()
 
 
@@ -82,7 +100,17 @@ def test_coverage_shutdown_rejects_forced_exit(
     thread.join.assert_called_once_with(timeout=2)
 
 
-@pytest.mark.parametrize("evidence", ["other_attempt", "child", "empty"])
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "other_attempt",
+        "child",
+        "empty",
+        "missing_identity",
+        "wrong_attempt",
+        "wrong_pid",
+    ],
+)
 def test_coverage_shutdown_requires_parent_attempt_lines(
     tmp_path,
     monkeypatch,
@@ -94,8 +122,28 @@ def test_coverage_shutdown_requires_parent_attempt_lines(
         _coverage_file(tmp_path / "integration_subproc.previous")
     elif evidence == "child":
         _coverage_file(base, suffix="host.pid999999.Xchildx")
-    else:
+    elif evidence == "empty":
         _coverage_file(base, lines=False)
+    else:
+        _coverage_file(base)
+        marker = base.parent / f"app-identity-{base.name}.json"
+        if evidence == "missing_identity":
+            marker.unlink()
+        else:
+            marker.write_text(
+                json.dumps(
+                    {
+                        "attempt": (
+                            "previous"
+                            if evidence == "wrong_attempt"
+                            else base.name
+                        ),
+                        "pid": (
+                            999999 if evidence == "wrong_pid" else os.getpid()
+                        ),
+                    },
+                ),
+            )
     process = Mock(pid=os.getpid())
     process.poll.return_value = 0
     with pytest.raises(AssertionError, match="coverage"):
@@ -103,10 +151,12 @@ def test_coverage_shutdown_requires_parent_attempt_lines(
 
 
 @pytest.mark.parametrize("pid_prefix", [None, "", "pid"])
+@pytest.mark.parametrize("launcher_offset", [0, 100])
 def test_coverage_shutdown_accepts_real_parent_data(
     tmp_path,
     monkeypatch,
     pid_prefix,
+    launcher_offset,
 ):
     monkeypatch.setenv("QWENPAW_INTEGRATION_COVERAGE", "1")
     base = tmp_path / "integration_subproc.attempt"
@@ -116,7 +166,7 @@ def test_coverage_shutdown_accepts_real_parent_data(
         else f"host.{pid_prefix}{os.getpid()}.Xparentx"
     )
     _coverage_file(base, suffix=suffix)
-    process = Mock(pid=os.getpid())
+    process = Mock(pid=os.getpid() + launcher_offset)
     process.poll.return_value = 0
     conftest._shutdown_app(process, Mock(), base)
 
@@ -165,9 +215,18 @@ def test_app_retry_uses_distinct_coverage_identity(tmp_path, monkeypatch):
 
     def launch(*args, **kwargs):
         base = Path(kwargs["env"]["COVERAGE_FILE"])
+        assert args[0][1:3] == ["-c", conftest._APP_COVERAGE_BOOTSTRAP]
+        assert Path(args[0][3]) == (
+            base.parent / f"app-identity-{base.name}.json"
+        )
+        assert args[0][4:6] == [base.name, "app"]
         identities.append(base)
         _coverage_file(base)
-        process = Mock(pid=os.getpid(), stdout=io.StringIO(), returncode=0)
+        process = Mock(
+            pid=os.getpid() + 100,
+            stdout=io.StringIO(),
+            returncode=0,
+        )
         process.poll.return_value = 0 if len(identities) == 1 else None
         return process
 
