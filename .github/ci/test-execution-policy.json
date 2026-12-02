@@ -11,7 +11,7 @@
       "tier": "unit",
       "os": "ubuntu-latest",
       "python": "3.11",
-      "workers": 2,
+      "workers": 1,
       "serial_files": [],
       "coverage_files": [],
       "coverage_evidence": {}
@@ -20,7 +20,7 @@
       "tier": "unit",
       "os": "ubuntu-latest",
       "python": "3.13",
-      "workers": 2,
+      "workers": 1,
       "serial_files": [],
       "coverage_files": [],
       "coverage_evidence": {}
@@ -29,7 +29,7 @@
       "tier": "unit",
       "os": "macos-latest",
       "python": "3.11",
-      "workers": 2,
+      "workers": 1,
       "serial_files": [],
       "coverage_files": [
         "tests/unit/agents/context/test_decision_compaction.py",
@@ -1225,7 +1225,7 @@
       "tier": "unit",
       "os": "windows-latest",
       "python": "3.11",
-      "workers": 2,
+      "workers": 1,
       "serial_files": [],
       "coverage_files": [
         "tests/unit/agents/context/test_decision_compaction.py",
