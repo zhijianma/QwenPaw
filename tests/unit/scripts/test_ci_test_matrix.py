@@ -604,3 +604,29 @@ def test_stale_evidence_cannot_make_an_empty_command_pass(runner, tmp_path):
         "empty",
     )
     assert runner.run_segments([segment], tmp_path) == 1
+
+
+@pytest.mark.parametrize(
+    "form, suffixes",
+    [
+        ("nightly", ["p0", "p1", "p2"]),
+        ("release", ["releasegate", "releasewatch"]),
+    ],
+)
+def test_expected_sources_follow_form_and_native_policy(
+    runner,
+    policy_document,
+    form,
+    suffixes,
+):
+    sources = runner.expected_coverage_sources(policy_document, form)
+    assert sources == [
+        "coverage-data-unit-windows-latest-py3.11-native",
+        *[f"coverage-data-e2e-ubuntu-latest-py3.13-{s}" for s in suffixes],
+    ]
+    policy_document["matrix_profiles"][0]["coverage_files"] = []
+    assert len(runner.expected_coverage_sources(policy_document, form)) == len(
+        suffixes,
+    )
+    with pytest.raises(ValueError, match="form"):
+        runner.expected_coverage_sources(policy_document, "typo")

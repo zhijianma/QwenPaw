@@ -60,3 +60,22 @@ def test_e2e_timer_spans_backend_preparation_and_flush():
     assert "steps.e2e_tests.outcome" in finish["env"]["TEST_OUTCOME"]
     assert "steps.e2e_coverage.outcome" in finish["env"]["TEST_OUTCOME"]
     assert "--phase finish" in finish["run"]
+
+
+def test_frontend_budget_includes_coverage_processing():
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/full-tests-nightly.yml").read_text(),
+        Loader=yaml.BaseLoader,
+    )
+    steps = workflow["jobs"]["frontend-tests"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    assert names.index("Start frontend execution timer") < names.index(
+        "Run vitest with coverage (ratchet enforced)",
+    )
+    assert names.index("Enforce frontend execution budget") > names.index(
+        "Stage frontend coverage xml for report",
+    )
+    finish = steps[names.index("Enforce frontend execution budget")]
+    assert finish["if"] == "always()"
+    assert "steps.vitest.outcome" in finish["env"]["TEST_OUTCOME"]
+    assert "steps.frontend_coverage.outcome" in finish["env"]["TEST_OUTCOME"]

@@ -113,6 +113,34 @@ def validate_coverage_sources(directory, expected_sources):
     return sources
 
 
+def expected_coverage_sources(policy, form):
+    """Keep scheduled, manual and release coverage ownership explicit."""
+    if form not in ("nightly", "release"):
+        raise ValueError(f"Unknown test form: {form}")
+    sources = []
+    for profile in policy["matrix_profiles"]:
+        representative = policy["representative"] == {
+            "os": profile["os"],
+            "python": profile["python"],
+        }
+        if representative or profile["coverage_files"]:
+            suffix = "general" if representative else "native"
+            sources.append(
+                f"coverage-data-{profile['tier']}-{profile['os']}-"
+                f"py{profile['python']}-{suffix}",
+            )
+    suffixes = (
+        ["p0", "p1", "p2"]
+        if form == "nightly"
+        else ["releasegate", "releasewatch"]
+    )
+    sources.extend(
+        f"coverage-data-e2e-ubuntu-latest-py3.13-{suffix}"
+        for suffix in suffixes
+    )
+    return sources
+
+
 def validate_native_lines(actual, required):
     """Do not let combined Linux coverage conceal a native coverage loss."""
     missing = {
@@ -588,7 +616,7 @@ def main(argv=None):
     parser.add_argument(
         "--tier",
         required=True,
-        choices=["unit", "contract", "integration", "e2e"],
+        choices=["unit", "contract", "integration", "e2e", "frontend"],
     )
     parser.add_argument("--os", required=True)
     parser.add_argument(

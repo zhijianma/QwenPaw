@@ -619,10 +619,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install execution timer dependencies
+        run: python -m pip install coverage pytest psutil
+
+      - name: Start frontend execution timer
+        working-directory: ${{ github.workspace }}
+        run: |
+          python -m scripts.ci_test_matrix --tier frontend --os ubuntu-latest \
+            --core none --selection "$(node --version)" \
+            --output artifacts/test-performance/frontend --phase start
+
       - name: Run vitest with coverage (ratchet enforced)
+        id: vitest
         run: npm run test:coverage
 
       - name: Stage frontend coverage xml for report
+        id: frontend_coverage
         if: always()
         working-directory: ${{ github.workspace }}
         shell: bash
@@ -632,7 +648,29 @@ jobs:
           # coverage-data-* download + get_pct() pipeline.
           if [ -f console/coverage/cobertura-coverage.xml ]; then
             cp console/coverage/cobertura-coverage.xml coverage.frontend.xml
+          else
+            echo "::error::Frontend coverage data is missing"
+            exit 1
           fi
+
+      - name: Enforce frontend execution budget
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          TEST_OUTCOME: ${{ steps.vitest.outcome == 'success' && steps.frontend_coverage.outcome == 'success' && 'success' || 'failure' }}
+        run: |
+          python -m scripts.ci_test_matrix --tier frontend --os ubuntu-latest \
+            --output artifacts/test-performance/frontend --phase finish \
+            --test-outcome "$TEST_OUTCOME"
+
+      - name: Upload frontend execution timing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-performance-frontend-ubuntu-latest
+          path: artifacts/test-performance/frontend
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Upload frontend coverage data
         if: always()
