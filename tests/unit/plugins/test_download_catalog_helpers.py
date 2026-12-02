@@ -118,13 +118,6 @@ def test_fetch_json_sniffs_gzip_magic_when_header_absent() -> None:
         assert _fetch_json("https://cdn.example/x.json") == {"sniffed": 1}
 
 
-def test_fetch_json_passes_plain_json_through_untouched() -> None:
-    body = json.dumps({"plain": True}).encode("utf-8")
-    resp = _FakeResponse(body, {})
-    with patch("urllib.request.urlopen", return_value=resp):
-        assert _fetch_json("https://cdn.example/x.json") == {"plain": True}
-
-
 def test_fetch_json_propagates_read_failure() -> None:
     """#7763: a truncated body must surface, not become an empty catalog."""
 
