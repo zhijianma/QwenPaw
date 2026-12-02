@@ -455,3 +455,37 @@ def test_empty_coverage_never_passes(runner, tmp_path):
     data.write()
     with pytest.raises(ValueError, match="Empty"):
         runner.validate_coverage_sources(tmp_path, [folder.name])
+
+
+@pytest.mark.parametrize(
+    "elapsed, outcome, expected",
+    [
+        (1199.9, "success", 0),
+        (1200, "success", 0),
+        (1200.1, "success", 1),
+        (1, "failure", 1),
+        (1, "skipped", 1),
+    ],
+)
+def test_multi_step_timer_includes_service_and_flush(
+    runner,
+    tmp_path,
+    monkeypatch,
+    elapsed,
+    outcome,
+    expected,
+):
+    now = [100.0]
+    monkeypatch.setattr(runner.time, "perf_counter", lambda: now[0])
+    runner.start_timer(tmp_path, {"tier": "e2e", "selection": "p1"})
+    now[0] += elapsed
+    assert runner.finish_timer(tmp_path, outcome) == expected
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["wall_seconds"] == pytest.approx(elapsed)
+    assert summary["selection"] == "p1"
+
+
+def test_missing_timer_cannot_pass(runner, tmp_path):
+    assert runner.finish_timer(tmp_path, "success") != 0
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["test_outcome"] == "failure"

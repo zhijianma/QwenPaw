@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from playwright.sync_api import expect
 
 from pages.skills_page import SkillsPage
 from pages.skill_pool_page import SkillPoolPage
@@ -55,23 +56,30 @@ class TestSkillHubDeep:
 
         log_test_step("2. Open skill pool and find the skill")
         skill_pool_page.open()
-        skill_pool_page.page.wait_for_timeout(2000)
         card = skill_pool_page.find_card_by_name(skill_name)
         assert card is not None, "Seeded skill not found in pool"
 
-        log_test_step("3. Open edit drawer and save")
+        log_test_step("3. Open edit drawer")
         skill_pool_page.open_edit_drawer(skill_name)
-        skill_pool_page.page.wait_for_timeout(1500)
-        skill_pool_page.save_drawer()
-        skill_pool_page.page.wait_for_timeout(1500)
 
-        log_test_step("4. Toggle auto-sync switch")
-        try:
-            skill_pool_page.toggle_auto_sync_switch()
-            skill_pool_page.page.wait_for_timeout(1000)
-        except Exception as exc:
-            logger.warning(f"auto-sync toggle not drivable: {exc}")
-            raise
+        log_test_step("4. Toggle auto-sync while the editor is open and save")
+        switch = skill_pool_page.page.locator(
+            skill_pool_page.AUTO_SYNC_SWITCH
+        ).first
+        expect(switch).to_have_attribute("aria-checked", "false")
+        skill_pool_page.toggle_auto_sync_switch()
+        expect(switch).to_have_attribute("aria-checked", "true")
+        skill_pool_page.save_drawer()
+        expect(skill_pool_page.page.locator(
+            skill_pool_page.DRAWER
+        )).to_be_hidden()
+        skill_pool_page.page.reload(wait_until="domcontentloaded")
+        card = skill_pool_page.find_card_by_name(skill_name)
+        assert card is not None, "Saved pool skill disappeared"
+        auto_sync = skill_pool_page.open_auto_sync_menu_item(card)
+        expect(auto_sync.get_by_label(
+            skill_pool_page.AUTO_SYNC_ENABLED_LABEL
+        )).to_be_visible()
 
         log_test_step("5. Open workspace skills page and verify list")
         skills_page.open()

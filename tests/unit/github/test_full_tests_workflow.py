@@ -35,3 +35,28 @@ def test_reference_diagnostics_are_opt_in_and_keep_functional_matrix():
     for name, job in workflow["jobs"].items():
         if name not in ("unit-tests", "integrated-tests"):
             assert "inputs.diagnostic" in job["if"]
+
+
+def test_e2e_timer_spans_backend_preparation_and_flush():
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/_e2e-job.yml").read_text(),
+        Loader=yaml.BaseLoader,
+    )
+    inputs = workflow["on"]["workflow_call"]["inputs"]
+    assert inputs["python_version"]["default"] == "3.13"
+    assert inputs["coverage_core"]["default"] == "ctrace"
+    job = workflow["jobs"]["e2e"]
+    assert job["env"]["COVERAGE_CORE"] == "${{ inputs.coverage_core }}"
+    steps = job["steps"]
+    names = [step.get("name", "") for step in steps]
+    assert names.index("Start test execution timer") < names.index(
+        "Prepare coverage config",
+    )
+    assert names.index("Stop backend and collect coverage") < names.index(
+        "Enforce test execution budget",
+    )
+    finish = steps[names.index("Enforce test execution budget")]
+    assert finish["if"] == "always()"
+    assert "steps.e2e_tests.outcome" in finish["env"]["TEST_OUTCOME"]
+    assert "steps.e2e_coverage.outcome" in finish["env"]["TEST_OUTCOME"]
+    assert "--phase finish" in finish["run"]

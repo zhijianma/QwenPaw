@@ -331,6 +331,53 @@ class Segment:
     name: str
 
 
+def start_timer(artifact_dir, metadata):
+    """Start one wall-time interval before service preparation."""
+    record = {
+        **metadata,
+        "clock_start": time.perf_counter(),
+        "started": datetime.now(timezone.utc).isoformat(),
+    }
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    (artifact_dir / "summary.json").unlink(missing_ok=True)
+    (artifact_dir / "timer.json").write_text(
+        json.dumps(record),
+        encoding="utf-8",
+    )
+
+
+def finish_timer(artifact_dir, test_outcome, budget_seconds=1200.0):
+    """Finish after service teardown, preserving skipped or failed stages."""
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        record = json.loads(
+            (artifact_dir / "timer.json").read_text(
+                encoding="utf-8",
+            ),
+        )
+        elapsed = time.perf_counter() - record.pop("clock_start")
+    except (OSError, ValueError, KeyError):
+        record, elapsed, test_outcome = {}, None, "failure"
+    passed = test_outcome == "success"
+    within_budget = elapsed is not None and 0 <= elapsed <= budget_seconds
+    summary = {
+        **record,
+        "schema_version": 1,
+        "finished": datetime.now(timezone.utc).isoformat(),
+        "wall_seconds": elapsed,
+        "budget_seconds": budget_seconds,
+        "test_outcome": "success" if passed else "failure",
+        "budget_outcome": "success" if within_budget else "failure",
+        "enforce_budget": True,
+    }
+    (artifact_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps(summary), flush=True)
+    return 0 if passed and within_budget else 1
+
+
 def run_segments(
     segments: list[Segment],
     artifact_dir: Path,
@@ -428,7 +475,7 @@ def main(argv=None):
     parser.add_argument(
         "--tier",
         required=True,
-        choices=["unit", "contract", "integration"],
+        choices=["unit", "contract", "integration", "e2e"],
     )
     parser.add_argument("--os", required=True)
     parser.add_argument(
@@ -440,8 +487,28 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--diagnostic", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
-    parser.add_argument("files", nargs="+")
+    parser.add_argument("--phase", choices=["start", "finish"])
+    parser.add_argument("--test-outcome", default="failure")
+    parser.add_argument("--selection", default="")
+    parser.add_argument("files", nargs="*")
     args = parser.parse_args(argv)
+    if args.phase == "start":
+        start_timer(
+            args.output,
+            {
+                "sha": os.environ.get("GITHUB_SHA", "local"),
+                "tier": args.tier,
+                "os": args.os,
+                "python": platform.python_version(),
+                "selection": args.selection,
+                "requested_core": args.core,
+            },
+        )
+        return 0
+    if args.phase == "finish":
+        return finish_timer(args.output, args.test_outcome)
+    if not args.files:
+        parser.error("At least one test path is required")
     if args.benchmark:
         if not args.diagnostic or args.tier != "unit":
             parser.error("--benchmark requires diagnostic unit samples")
