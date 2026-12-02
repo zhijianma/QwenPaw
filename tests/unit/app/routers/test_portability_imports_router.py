@@ -65,7 +65,7 @@ class _Jobs:
 
 
 @pytest.fixture(name="api")
-def _api(monkeypatch, installed_router_harnesses):
+def _api(monkeypatch):
     workspace = SimpleNamespace(agent_id="paw")
     jobs = _Jobs()
 
@@ -116,6 +116,7 @@ async def test_sources_probe_only_returns_detection(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("installed_router_harnesses")
 async def test_job_routes_pin_workspace_and_submit_selection(api):
     workspace, jobs = api
     created = await routes.create_import_job(
@@ -162,6 +163,7 @@ async def test_job_routes_pin_workspace_and_submit_selection(api):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("installed_router_harnesses")
 async def test_plugin_import_requires_explicit_confirmation(api):
     _workspace, jobs = api
     selection = {"codex": ImportSelection(plugins=["plugin-1"])}
@@ -185,6 +187,7 @@ async def test_plugin_import_requires_explicit_confirmation(api):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("installed_router_harnesses")
 async def test_third_party_agent_cannot_start_pawport(api, monkeypatch):
     _workspace, jobs = api
 
