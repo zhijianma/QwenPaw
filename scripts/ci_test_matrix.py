@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -28,9 +29,10 @@ def benchmark_rounds(version):
     ]
 
 
-def worker_benchmark_rounds():
+def worker_benchmark_rounds(counts=(1, 2)):
     """Compare identical samples with alternating worker order."""
-    return [[1, 2], [2, 1], [1, 2]]
+    counts = list(counts)
+    return [counts, list(reversed(counts)), counts]
 
 
 def load_policy(path, root):
@@ -291,7 +293,7 @@ def policy_segments(policy, tier, os_name, files, output, core):
         path = Path(name)
         if path.is_dir():
             all_files.extend(
-                str(file) for file in sorted(path.rglob("test_*.py"))
+                file.as_posix() for file in sorted(path.rglob("test_*.py"))
             )
         else:
             all_files.append(name)
@@ -351,8 +353,10 @@ def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
         f"--junitxml={artifact_dir / 'junit.xml'}",
     ]
     environment = {
+        "PYTHONUTF8": "1",
         "QWENPAW_TEST_ARTIFACT_DIR": str(artifact_dir),
         "COVERAGE_PROCESS_START": None,
+        "COVERAGE_PROCESS_CONFIG": None,
         "COVERAGE_FILE": None,
         "COVERAGE_CORE": None,
         "QWENPAW_INTEGRATION_COVERAGE": None,
@@ -405,6 +409,22 @@ def _artifact_path(config):
     if not directory or hasattr(config, "workerinput"):
         return None
     return Path(directory)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_load_initial_conftests(early_config, parser, args):
+    """Assign private defaults before application constants are imported."""
+    directory = os.environ.get("QWENPAW_TEST_ARTIFACT_DIR")
+    if not directory:
+        return
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "controller")
+    root = Path(directory) / "runtime-state" / worker
+    for variable, name in (
+        ("QWENPAW_WORKING_DIR", "working"),
+        ("QWENPAW_SECRET_DIR", "secret"),
+        ("QWENPAW_BACKUP_DIR", "backups"),
+    ):
+        os.environ[variable] = str(root / name)
 
 
 def pytest_collection_finish(session):
@@ -530,6 +550,9 @@ def run_segments(
         results_dir = segment.env.get("QWENPAW_TEST_ARTIFACT_DIR")
         if results_dir:
             directory = Path(results_dir)
+            state = directory / "runtime-state"
+            if state.exists():
+                shutil.rmtree(state)
             for pattern in ("junit.xml", "nodes*.json", "runtime*.json"):
                 for path in directory.glob(pattern):
                     path.unlink()
@@ -629,6 +652,11 @@ def main(argv=None):
     parser.add_argument("--diagnostic", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--benchmark-workers", action="store_true")
+    parser.add_argument(
+        "--worker-counts",
+        choices=["1,2", "2,4"],
+        default="1,2",
+    )
     parser.add_argument("--phase", choices=["start", "finish"])
     parser.add_argument("--test-outcome", default="failure")
     parser.add_argument("--selection", default="")
@@ -658,7 +686,10 @@ def main(argv=None):
                 "--benchmark-workers requires diagnostic unit samples",
             )
         results = []
-        for repeat, counts in enumerate(worker_benchmark_rounds()):
+        comparison = tuple(
+            int(value) for value in args.worker_counts.split(",")
+        )
+        for repeat, counts in enumerate(worker_benchmark_rounds(comparison)):
             for workers in counts:
                 results.append(
                     main(
@@ -741,6 +772,16 @@ def main(argv=None):
             args.files,
             args.output,
             args.core,
+        )
+        workers = next(
+            profile["workers"]
+            for profile in policy["matrix_profiles"]
+            if (profile["tier"], profile["os"], profile["python"])
+            == (
+                args.tier,
+                args.os,
+                ".".join(platform.python_version().split(".")[:2]),
+            )
         )
     return run_segments(
         segments,

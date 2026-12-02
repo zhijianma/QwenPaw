@@ -68,6 +68,7 @@ on:
           - 'reference'
           - 'sample'
           - 'workers'
+          - 'workers4'
 
 jobs:
   unit-tests:
@@ -156,20 +157,28 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.unit
         run: |
-          if [ "${{ inputs.diagnostic }}" = "sample" ] || [ "${{ inputs.diagnostic }}" = "workers" ]; then
+          if [ "${{ inputs.diagnostic }}" = "sample" ] || [ "${{ inputs.diagnostic }}" = "workers" ] || [ "${{ inputs.diagnostic }}" = "workers4" ]; then
             if [ "${{ inputs.diagnostic }}" = "sample" ] && [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
               exit 0
             fi
+            if [ "${{ inputs.diagnostic }}" = "sample" ]; then
+              python -m pip install "numpy==2.4.6" "pyee==13.0.1" \
+                "networkx==3.6.1" "setuptools==81.0.0"
+              python -m pip check
+            fi
             BENCHMARK="--benchmark"
             CORE="ctrace"
-            if [ "${{ inputs.diagnostic }}" = "workers" ]; then
+            COUNTS="1,2"
+            if [ "${{ inputs.diagnostic }}" = "workers" ] || [ "${{ inputs.diagnostic }}" = "workers4" ]; then
               BENCHMARK="--benchmark-workers"
-              if [ "${{ matrix.python-version }}" = "3.11" ]; then
+              if [ "${{ inputs.diagnostic }}" = "workers4" ]; then
+                COUNTS="2,4"
+              elif [ "${{ matrix.python-version }}" = "3.11" ]; then
                 CORE="none"
               fi
             fi
             python -m scripts.ci_test_matrix --tier unit \
-              --os "${{ matrix.os }}" --diagnostic $BENCHMARK --core "$CORE" \
+              --os "${{ matrix.os }}" --diagnostic $BENCHMARK --core "$CORE" --worker-counts "$COUNTS" \
               --output artifacts/test-performance/unit \
               tests/unit/agents/tools/test_run_tool_batch_engine.py \
               tests/unit/workspace/test_prompt.py \
@@ -203,11 +212,13 @@ jobs:
           fi
 
       - name: Upload unit timing reference
-        if: always() && (inputs.diagnostic == 'reference' || inputs.diagnostic == 'workers' || (inputs.diagnostic == 'sample' && matrix.os == 'ubuntu-latest'))
+        if: always() && (inputs.diagnostic == 'reference' || inputs.diagnostic == 'workers' || inputs.diagnostic == 'workers4' || (inputs.diagnostic == 'sample' && matrix.os == 'ubuntu-latest'))
         uses: actions/upload-artifact@v4
         with:
           name: test-performance-unit-${{ matrix.os }}-py${{ matrix.python-version }}
-          path: artifacts/test-performance/unit
+          path: |
+            artifacts/test-performance/unit
+            !artifacts/test-performance/unit/**/runtime-state/**
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
@@ -328,7 +339,7 @@ jobs:
           include-hidden-files: true
 
   integrated-tests:
-    if: inputs.diagnostic != 'sample' && inputs.diagnostic != 'workers'
+    if: inputs.diagnostic != 'sample' && inputs.diagnostic != 'workers' && inputs.diagnostic != 'workers4'
     name: Integrated Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -508,7 +519,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-performance-integration-${{ matrix.os }}-py${{ matrix.python-version }}
-          path: artifacts/test-performance/integration
+          path: |
+            artifacts/test-performance/integration
+            !artifacts/test-performance/integration/**/runtime-state/**
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error

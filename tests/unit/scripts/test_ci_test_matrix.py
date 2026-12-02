@@ -151,7 +151,8 @@ def test_diagnostic_budget_never_masks_failure(runner, tmp_path):
 
 
 def test_pytest_segment_records_real_nodes_and_junit(runner, tmp_path):
-    sample = tmp_path / "test_sample.py"
+    sample = tmp_path / "space 中文" / "test_用例.py"
+    sample.parent.mkdir()
     sample.write_text(
         "import pytest\n"
         "@pytest.mark.parametrize('value', ['with space', '中文'])\n"
@@ -262,6 +263,7 @@ def test_noncoverage_segment_clears_subprocess_tracing(runner, tmp_path):
         "COV_CORE_DATAFILE",
         "COV_CORE_BRANCH",
         "COVERAGE_PROCESS_START",
+        "COVERAGE_PROCESS_CONFIG",
     ):
         assert key in segment.env and segment.env[key] is None
 
@@ -552,6 +554,7 @@ def test_policy_execution_collects_once_and_runs_all_nodes(
     profile = policy_document["matrix_profiles"][0]
     profile["coverage_files"] = []
     profile["coverage_evidence"] = {}
+    profile["workers"] = 2
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps(policy_document))
     output = tmp_path / "results"
@@ -574,6 +577,7 @@ def test_policy_execution_collects_once_and_runs_all_nodes(
     integrity = json.loads((output / "integrity.json").read_text())
     assert integrity["nodes"] == 1
     summary = json.loads((output / "summary.json").read_text())
+    assert summary["workers"] == 2
     assert [s["name"] for s in summary["segment_results"]] == [
         "collection",
         "segment-0",
@@ -592,6 +596,7 @@ def test_policy_execution_collects_once_and_runs_all_nodes(
 def test_worker_benchmark_rotates_serial_and_parallel(runner):
     cases = runner.worker_benchmark_rounds()
     assert cases == [[1, 2], [2, 1], [1, 2]]
+    assert runner.worker_benchmark_rounds((2, 4)) == [[2, 4], [4, 2], [2, 4]]
 
 
 def test_stale_evidence_cannot_make_an_empty_command_pass(runner, tmp_path):
@@ -630,3 +635,33 @@ def test_expected_sources_follow_form_and_native_policy(
     )
     with pytest.raises(ValueError, match="form"):
         runner.expected_coverage_sources(policy_document, "typo")
+
+
+def test_parallel_segments_isolate_default_runtime_state(runner, tmp_path):
+    output = tmp_path / "artifacts"
+    files = []
+    for index in range(2):
+        path = tmp_path / f"test_state_{index}.py"
+        path.write_text(
+            "import os\nfrom pathlib import Path\n"
+            "def test_owned_state():\n"
+            "    root = Path(os.environ['QWENPAW_WORKING_DIR'])\n"
+            f"    assert root.is_relative_to(Path({str(output)!r}))\n"
+            "    assert os.environ['PYTEST_XDIST_WORKER'] in root.parts\n"
+            "    root.mkdir(parents=True, exist_ok=True)\n"
+            "    with (root / 'owner.txt').open('x') as stream:\n"
+            "        stream.write(os.environ['PYTEST_XDIST_WORKER'])\n",
+        )
+        files.append(str(path))
+    segment = runner.make_pytest_segment(
+        files,
+        "unit",
+        output,
+        core="none",
+        workers=2,
+    )
+    assert runner.run_segments([segment], output) == 0
+    owners = list(output.glob("runtime-state/*/working/owner.txt"))
+    assert len(owners) == 2
+    assert {p.read_text() for p in owners} == {"gw0", "gw1"}
+    assert runner.run_segments([segment], output) == 0
