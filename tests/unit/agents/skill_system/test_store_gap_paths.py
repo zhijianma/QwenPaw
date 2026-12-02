@@ -650,18 +650,6 @@ class TestValidateRenderImport:
         assert "name: new" in rendered
         assert "body text" in rendered
 
-    def test_import_copies_valid_skill(self, tmp_path):
-        src = tmp_path / "src" / "demo"
-        src.mkdir(parents=True)
-        (src / "SKILL.md").write_text(SKILL_MD, encoding="utf-8")
-        target_root = tmp_path / "target"
-        target_root.mkdir()
-
-        ok = import_skill_dir(src, target_root, "demo")
-
-        assert ok is True
-        assert (target_root / "demo" / "SKILL.md").exists()
-
     def test_import_rejects_skill_without_frontmatter(self, tmp_path):
         src = tmp_path / "src" / "demo"
         src.mkdir(parents=True)
@@ -885,6 +873,7 @@ class TestImportSkillDirPathSanitization:
 
         monkeypatch.setattr(shutil, "copytree", spy)
         assert import_skill_dir(src, target_root, "demo") is True
+        assert (target_root / "demo" / "SKILL.md").exists()
         assert seen["stage"].name == "demo"
         assert seen["stage"].parent.name.startswith(".skill-import-")
         assert "demo" not in seen["stage"].parent.name

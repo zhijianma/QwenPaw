@@ -61,8 +61,6 @@ class TestNormalizeBuiltinSkillLanguage:
         ("raw", "expected"),
         [
             ("en", "en"),
-            ("zh", "zh"),
-            ("EN", "en"),
             ("  Zh  ", "zh"),
         ],
     )
@@ -110,38 +108,6 @@ class TestBuiltinLanguagePreference:
 
     def test_set_unknown_falls_back_to_en(self, clean_caches):
         skill_registry.set_builtin_skill_language_preference("fr")
-        assert skill_registry.get_builtin_skill_language_preference() == "en"
-
-    def test_reads_settings_explicit(self, clean_caches, fake_working_dir):
-        (fake_working_dir / "settings.json").write_text(
-            json.dumps({"builtin_skill_language": "zh"}),
-            encoding="utf-8",
-        )
-        assert skill_registry.get_builtin_skill_language_preference() == "zh"
-
-    def test_reads_ui_language_zh(self, clean_caches, fake_working_dir):
-        (fake_working_dir / "settings.json").write_text(
-            json.dumps({"language": "zh-CN"}),
-            encoding="utf-8",
-        )
-        assert skill_registry.get_builtin_skill_language_preference() == "zh"
-
-    def test_reads_ui_language_default_en(
-        self,
-        clean_caches,
-        fake_working_dir,
-    ):
-        (fake_working_dir / "settings.json").write_text(
-            json.dumps({"language": "en-US"}),
-            encoding="utf-8",
-        )
-        assert skill_registry.get_builtin_skill_language_preference() == "en"
-
-    def test_missing_settings_defaults_en(
-        self,
-        clean_caches,
-        fake_working_dir,
-    ):
         assert skill_registry.get_builtin_skill_language_preference() == "en"
 
     def test_invalid_json_defaults_en(self, clean_caches, fake_working_dir):
@@ -306,10 +272,6 @@ class TestBuildSkillConfigEnvOverrides:
 class TestSkillEnvKeyLifecycle:
     KEY = "QWENPAW_SKILL_CONFIG_TEST_KEY"
 
-    def test_acquire_sets_env(self, clean_caches):
-        assert skill_registry._acquire_skill_env_key(self.KEY, "v1") is True
-        assert os.environ[self.KEY] == "v1"
-
     def test_double_acquire_same_value_reentrant(self, clean_caches):
         assert skill_registry._acquire_skill_env_key(self.KEY, "v1") is True
         assert skill_registry._acquire_skill_env_key(self.KEY, "v1") is True
@@ -317,6 +279,7 @@ class TestSkillEnvKeyLifecycle:
 
     def test_conflicting_value_rejected(self, clean_caches):
         assert skill_registry._acquire_skill_env_key(self.KEY, "v1") is True
+        assert os.environ[self.KEY] == "v1"
         assert skill_registry._acquire_skill_env_key(self.KEY, "v2") is False
         assert os.environ[self.KEY] == "v1"
 

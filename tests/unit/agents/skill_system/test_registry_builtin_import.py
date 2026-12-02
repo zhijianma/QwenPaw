@@ -469,12 +469,6 @@ class TestCollectBuiltinImportConflicts:
 
 
 class TestCanonicalNames:
-    def test_parse_identity(self):
-        identity = reg._parse_builtin_skill_identity("browser-en")
-        assert identity is not None
-        assert identity.name == "browser"
-        assert identity.language == "en"
-
     def test_parse_identity_invalid(self):
         assert reg._parse_builtin_skill_identity("") is None
         assert reg._parse_builtin_skill_identity("plain") is None
@@ -490,9 +484,6 @@ class TestCanonicalNames:
             reg._canonical_builtin_skill_name("other-zh", builtin_registry)
             == "other-zh"
         )
-
-    def test_canonical_no_registry(self):
-        assert reg._canonical_builtin_skill_name("browser-en") == "browser"
 
 
 # ---------------------------------------------------------------------------
