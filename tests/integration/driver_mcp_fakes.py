@@ -86,6 +86,7 @@ def patch_mcp_runtime_clients(monkeypatch) -> None:
         module
         for module in tuple(sys.modules.values())
         if getattr(module, "__file__", None)
+        and str(module.__file__).endswith("connection.py")
         and Path(str(module.__file__)).resolve() == PLUGIN / "connection.py"
     ]
     assert modules, "Load the actual SDK MCP plugin before patching endpoints"

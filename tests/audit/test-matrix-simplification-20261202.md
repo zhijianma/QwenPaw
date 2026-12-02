@@ -20,3 +20,16 @@ worker 保持原配置；仅移除重复准备，保留所有输入与行为断�
 | `pat.batch_plan` | `pat_batch_plan` |
 | `123` | `123` |
 | 空字符串 | `tool` |
+
+## MCP测试准备：无关模块路径扫描
+
+- 候选文件：`tests/integration/driver_mcp_fakes.py::patch_mcp_runtime_clients`。
+- 消费者：两个Unit MCP handler文件与七个Integration MCP/ACP流程文件；不删除任何节点。
+- 具体功能：在真实已加载SDK模块中替换测试端点客户端，保持真实发现、命名、权限、凭据和生命周期断言。
+- 必要性30/30、失效影响20/30、独有贡献20/20、断言有效性15/15、回归历史0/5，总分85/100；保留全部行为。
+- 成本证据：cProfile下13项命名测试28.77秒，15次patch准备累计5.043秒；全部Path.resolve调用188943次/11.090秒。profile会增加开销，不与无profile时间直接比较。
+- 精简方式：模块文件名不是connection.py时不访问其真实路径；实际SDK加载源为plugins/protocol/mcp/connection.py，其真实路径核对仍保留。不是跨测试缓存，不共享Host/manager或mutable状态。
+- 预计收益：本地命名文件profile中最多约5秒；CI真实收益待测，不外推为整个矩阵已达标。
+- 验证：原13项通过；修改后跑全部九个直接消费者，核对节点集不变及真实SDK边界行为。
+
+- 实测结果：九个直接消费者55项通过（47.67秒）；同条件cProfile命名文件13项28.77→24.39秒，准备函数累计5.043→0.055秒。各输入节点不变，定点pre-commit通过。仅本地结果，不替代矩阵验收。
