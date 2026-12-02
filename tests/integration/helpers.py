@@ -44,6 +44,12 @@ def app_startup_wait_timeout() -> float:
     return default_http_timeout(60.0)
 
 
+def integration_coverage_directory(root: Path) -> Path:
+    """Keep subprocess data owned by its current CI execution segment."""
+    configured = os.environ.get("QWENPAW_INTEGRATION_COVERAGE_DIR")
+    return Path(configured) if configured else root / ".integration_coverage"
+
+
 PLUGIN_HTTP_TIMEOUT = default_http_timeout(60.0)
 LOADER_READY_TIMEOUT = 20.0
 AGENT_SCOPED_PREFIX = "/api/agents"

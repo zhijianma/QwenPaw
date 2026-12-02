@@ -9,6 +9,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from coverage import CoverageData
 import pytest
 
 
@@ -274,3 +275,183 @@ def test_benchmark_interleaves_three_repeats_per_supported_core(runner):
         assert len(rounds) == 3
         assert all(set(cores) == expected for cores in rounds)
         assert rounds[0] != rounds[1]
+
+
+def test_segments_keep_coverage_and_service_outputs_separate(runner, tmp_path):
+    partitions = runner.partition_files(
+        ["a.py", "b.py", "c.py"],
+        ["a.py", "b.py"],
+        ["a.py"],
+        workers=2,
+    )
+    segments = runner.build_segments(
+        partitions,
+        "integration",
+        tmp_path,
+        "ctrace",
+    )
+    tests = [segment for segment in segments if "pytest" in segment.argv]
+    assert len(tests) == 3
+    traced = [s for s in tests if s.env["COVERAGE_CORE"] == "ctrace"]
+    assert len(traced) == 2
+    assert (
+        len({s.env["QWENPAW_INTEGRATION_COVERAGE_DIR"] for s in traced}) == 2
+    )
+    assert len({s.env["COVERAGE_FILE"] for s in traced}) == 2
+    assert len({s.name for s in segments}) == len(segments)
+
+
+def test_partitioned_real_execution_matches_full_collection(runner, tmp_path):
+    files = []
+    for name in ("one", "two"):
+        path = tmp_path / f"test_{name}.py"
+        path.write_text("def test_pass():\n    assert True\n")
+        files.append(str(path))
+    original = tmp_path / "original"
+    segment = runner.make_pytest_segment(
+        files,
+        "unit",
+        original,
+        core="none",
+        workers=1,
+    )
+    assert runner.run_segments([segment], original) == 0
+    output = tmp_path / "partitioned"
+    segments = runner.build_segments(
+        runner.partition_files(files, [], [files[0]]),
+        "unit",
+        output,
+        "ctrace",
+    )
+    assert runner.run_segments(segments, output) == 0
+    runner.validate_nodes(
+        json.loads((original / "nodes.json").read_text()),
+        [json.loads(path.read_text()) for path in output.glob("*/nodes.json")],
+    )
+
+
+def test_success_without_required_test_results_fails(runner, tmp_path):
+    segment = runner.Segment(
+        [sys.executable, "-c", "pass"],
+        {"QWENPAW_TEST_ARTIFACT_DIR": str(tmp_path)},
+        "missing-results",
+    )
+    assert runner.run_segments([segment], tmp_path) != 0
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["test_outcome"] == "failure"
+
+
+def test_budget_includes_work_between_commands(runner, tmp_path, monkeypatch):
+    ticks = iter([0, 100, 600, 700, 1200, 1250])
+    monkeypatch.setattr(runner.time, "perf_counter", lambda: next(ticks))
+    monkeypatch.setattr(
+        runner.subprocess,
+        "run",
+        lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0),
+    )
+    segments = [
+        runner.Segment(["test-command"], {}, name) for name in ("one", "two")
+    ]
+    assert runner.run_segments(segments, tmp_path) != 0
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert sum(s["wall_seconds"] for s in summary["segment_results"]) == 1000
+    assert summary["wall_seconds"] == 1250
+
+
+@pytest.fixture
+def policy_document(tmp_path):
+    path = tmp_path / "tests/unit/test_native.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("def test_native(): pass\n")
+    return {
+        "schema_version": 1,
+        "representative": {"os": "ubuntu-latest", "python": "3.13"},
+        "budget_seconds": 1200,
+        "matrix_profiles": [
+            {
+                "tier": "unit",
+                "os": "windows-latest",
+                "python": "3.11",
+                "coverage_files": ["tests/unit/test_native.py"],
+                "serial_files": [],
+                "workers": 1,
+                "coverage_evidence": {
+                    "tests/unit/test_native.py": {
+                        "reason": "Native process cleanup",
+                        "evidence": "reference/run/native-process",
+                    },
+                },
+            },
+        ],
+    }
+
+
+@pytest.mark.parametrize("change", ["schema", "file", "evidence", "python"])
+def test_policy_rejects_unverified_entries(
+    runner,
+    tmp_path,
+    policy_document,
+    change,
+):
+    profile = policy_document["matrix_profiles"][0]
+    if change == "schema":
+        policy_document["schema_version"] = 2
+    elif change == "file":
+        profile["serial_files"] = ["tests/unit/missing.py"]
+    elif change == "evidence":
+        profile["coverage_evidence"] = {}
+    else:
+        profile["python"] = "3.99"
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(policy_document))
+    with pytest.raises(ValueError):
+        runner.load_policy(path, tmp_path)
+
+
+def test_policy_accepts_evidenced_native_files(
+    runner,
+    tmp_path,
+    policy_document,
+):
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(policy_document))
+    assert runner.load_policy(path, tmp_path) == policy_document
+
+
+def test_coverage_sources_require_every_native_artifact(runner, tmp_path):
+    expected = ["coverage-data-unit-linux", "coverage-data-unit-windows"]
+    path = tmp_path / expected[0] / ".coverage"
+    path.parent.mkdir()
+    data = CoverageData(basename=str(path))
+    data.add_lines({"/home/runner/repo/src/qwenpaw/main.py": {1, 2}})
+    data.write()
+    with pytest.raises(ValueError, match="windows"):
+        runner.validate_coverage_sources(tmp_path, expected)
+    windows = tmp_path / expected[1] / ".coverage"
+    windows.parent.mkdir()
+    windows_data = CoverageData(basename=str(windows))
+    windows_data.add_lines({r"D:\repo\src\qwenpaw\main.py": {2, 3}})
+    windows_data.write()
+    sources = runner.validate_coverage_sources(tmp_path, expected)
+    assert sources[expected[1]] == {"src/qwenpaw/main.py": {2, 3}}
+    runner.validate_native_lines(
+        sources[expected[1]],
+        {"src/qwenpaw/main.py": [3]},
+    )
+    with pytest.raises(ValueError, match="main.py"):
+        runner.validate_native_lines(
+            sources[expected[1]],
+            {"src/qwenpaw/main.py": [4]},
+        )
+    with pytest.raises(ValueError, match="Duplicate"):
+        runner.validate_coverage_sources(tmp_path, expected * 2)
+
+
+def test_empty_coverage_never_passes(runner, tmp_path):
+    folder = tmp_path / "coverage-data-empty"
+    folder.mkdir()
+    data = CoverageData(basename=str(folder / ".coverage"))
+    data.add_lines({"/repo/src/qwenpaw/main.py": set()})
+    data.write()
+    with pytest.raises(ValueError, match="Empty"):
+        runner.validate_coverage_sources(tmp_path, [folder.name])

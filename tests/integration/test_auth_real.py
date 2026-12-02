@@ -27,7 +27,7 @@ from typing import Iterator
 
 import httpx
 import pytest
-from helpers import default_http_timeout
+from helpers import default_http_timeout, integration_coverage_directory
 
 
 _HTTP_TIMEOUT = default_http_timeout(15.0)
@@ -114,7 +114,9 @@ def auth_app_server(  # pylint: disable=too-many-statements
         "QWENPAW_INTEGRATION_COVERAGE",
         "",
     ).strip().lower() in ("1", "true", "yes"):
-        cov_dir = Path(__file__).resolve().parents[2] / ".integration_coverage"
+        cov_dir = integration_coverage_directory(
+            Path(__file__).resolve().parents[2],
+        )
         rcfile = cov_dir / "coverage_subprocess.ini"
         if rcfile.is_file():
             env["COVERAGE_PROCESS_START"] = str(rcfile)

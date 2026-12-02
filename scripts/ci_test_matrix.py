@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 
+from coverage import CoverageData
+import psutil
 import pytest
 
 
@@ -24,6 +26,97 @@ def benchmark_rounds(version):
         cores[index % len(cores) :] + cores[: index % len(cores)]
         for index in range(3)
     ]
+
+
+def load_policy(path, root):
+    """Accept only the current explicit, evidenced execution policy."""
+    policy = json.loads(path.read_text(encoding="utf-8"))
+    if policy.get("schema_version") != 1:
+        raise ValueError("Unsupported execution policy schema")
+    if policy.get("budget_seconds") != 1200:
+        raise ValueError("The matrix budget must remain 1200 seconds")
+    if policy.get("representative") != {
+        "os": "ubuntu-latest",
+        "python": "3.13",
+    }:
+        raise ValueError("Unexpected general coverage representative")
+    identities = set()
+    for profile in policy["matrix_profiles"]:
+        identity = (profile["tier"], profile["os"], profile["python"])
+        if identity in identities:
+            raise ValueError("Duplicate matrix profile")
+        identities.add(identity)
+        if identity[0] not in ("unit", "contract", "integration") or (
+            identity[1:]
+            not in (
+                ("ubuntu-latest", "3.11"),
+                ("ubuntu-latest", "3.13"),
+                ("macos-latest", "3.11"),
+                ("windows-latest", "3.11"),
+            )
+        ):
+            raise ValueError(f"Unsupported matrix profile: {identity}")
+        if profile["workers"] not in (1, 2, 4, "auto"):
+            raise ValueError("Unsupported worker setting")
+        for key in ("coverage_files", "serial_files"):
+            files = profile[key]
+            if len(files) != len(set(files)):
+                raise ValueError("Duplicate policy file")
+            for name in files:
+                file = Path(name)
+                if (
+                    file.is_absolute()
+                    or ".." in file.parts
+                    or not (root / file).is_file()
+                ):
+                    raise ValueError(f"Missing or nonrelative file: {name}")
+                if key == "coverage_files":
+                    evidence = profile.get("coverage_evidence", {}).get(name)
+                    if not evidence or not all(
+                        evidence.get(field) for field in ("reason", "evidence")
+                    ):
+                        raise ValueError(f"Missing native evidence: {name}")
+    return policy
+
+
+def validate_coverage_sources(directory, expected_sources):
+    """Read every required source separately before combining coverage."""
+    if len(expected_sources) != len(set(expected_sources)):
+        raise ValueError("Duplicate expected coverage source")
+    if not expected_sources:
+        raise ValueError("Empty expected coverage source list")
+    sources = {}
+    for source in expected_sources:
+        path = directory / source / ".coverage"
+        if not path.is_file():
+            raise ValueError(f"Missing coverage source: {source}")
+        data = CoverageData(basename=str(path))
+        data.read()
+        lines = {}
+        for filename in data.measured_files():
+            normalized = filename.replace("\\", "/")
+            marker = "src/qwenpaw/"
+            if marker not in normalized:
+                raise ValueError(f"Unexpected covered source: {filename}")
+            relative = marker + normalized.split(marker, 1)[1]
+            lines.setdefault(relative, set()).update(
+                data.lines(filename) or [],
+            )
+        if not any(lines.values()):
+            raise ValueError(f"Empty coverage source: {source}")
+        sources[source] = lines
+    return sources
+
+
+def validate_native_lines(actual, required):
+    """Do not let combined Linux coverage conceal a native coverage loss."""
+    missing = {
+        name: sorted(set(lines) - actual.get(name, set()))
+        for name, lines in required.items()
+    }
+    missing = {name: lines for name, lines in missing.items() if lines}
+    if missing:
+        raise ValueError(f"Missing native coverage lines: {missing}")
 
 
 def partition_files(all_files, coverage_files, serial_files, *, workers=1):
@@ -70,6 +163,47 @@ def validate_nodes(expected, groups):
         raise ValueError(f"Node mismatch: missing={missing}, extra={extra}")
 
 
+def integration_coverage_segment(artifact_dir, name):
+    """Export each already-flushed subprocess database before the next run."""
+    return Segment(
+        [
+            sys.executable,
+            "-c",
+            "import shutil,sys; shutil.copyfile(sys.argv[1], sys.argv[2])",
+            str(artifact_dir / "subprocess/integration_subproc"),
+            str(artifact_dir / ".coverage"),
+        ],
+        {},
+        name,
+    )
+
+
+def build_segments(partitions, tier, artifact_dir, core):
+    """Assign unique logs and coverage data to each disjoint file group."""
+    segments = []
+    for index, partition in enumerate(partitions):
+        name = f"segment-{index}"
+        directory = artifact_dir.resolve() / name
+        selected_core = core if partition["collect_coverage"] else "none"
+        segment = make_pytest_segment(
+            partition["files"],
+            tier,
+            directory,
+            core=selected_core,
+            workers=partition["workers"],
+        )
+        segment.name = name
+        segments.append(segment)
+        if tier == "integration" and selected_core != "none":
+            segments.append(
+                integration_coverage_segment(
+                    directory,
+                    f"{name}-coverage-copy",
+                ),
+            )
+    return segments
+
+
 def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
     """Build a measured pytest invocation without shell argument quoting."""
     artifact_dir = artifact_dir.resolve()
@@ -78,6 +212,7 @@ def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
         *files,
         "-v",
         "--durations=0",
+        "--durations-min=0",
         f"--junitxml={artifact_dir / 'junit.xml'}",
     ]
     environment = {
@@ -86,6 +221,7 @@ def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
         "COVERAGE_FILE": None,
         "COVERAGE_CORE": None,
         "QWENPAW_INTEGRATION_COVERAGE": None,
+        "QWENPAW_INTEGRATION_COVERAGE_DIR": None,
         "COV_CORE_SOURCE": None,
         "COV_CORE_CONFIG": None,
         "COV_CORE_DATAFILE": None,
@@ -107,6 +243,9 @@ def make_pytest_segment(files, tier, artifact_dir, *, core, workers):
         environment["COVERAGE_FILE"] = str(artifact_dir / ".coverage")
         if tier == "integration":
             environment["QWENPAW_INTEGRATION_COVERAGE"] = "1"
+            environment["QWENPAW_INTEGRATION_COVERAGE_DIR"] = str(
+                artifact_dir / "subprocess",
+            )
     if tier == "integration":
         arguments += ["--timeout=300", "-m", "integration"]
     # Pytest 8.2+ reads one literal argument per line, including spaces.
@@ -155,21 +294,26 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionstart(session):
-    directory = _artifact_path(session.config)
-    if directory is None:
+    configured = os.environ.get("QWENPAW_TEST_ARTIFACT_DIR")
+    if not configured:
         return
+    directory = Path(configured)
+    worker = getattr(session.config, "workerinput", {}).get("workerid")
+    filename = f"runtime-{worker}.json" if worker else "runtime.json"
     core = "none"
     plugin = session.config.pluginmanager.getplugin("_cov")
     if plugin is not None and plugin.cov_controller is not None:
         collector = plugin.cov_controller.cov._collector
         if collector is not None:
             core = collector.tracer_name()
-    (directory / "runtime.json").write_text(
+    (directory / filename).write_text(
         json.dumps(
             {
                 "python": sys.version,
                 "platform": platform.platform(),
                 "cpu_count": os.cpu_count(),
+                "cpu": platform.processor(),
+                "memory_bytes": psutil.virtual_memory().total,
                 "coverage_core": core,
             },
             indent=2,
@@ -222,6 +366,18 @@ def run_segments(
                     check=False,
                 )
                 returncode = completed.returncode
+                results_dir = segment.env.get("QWENPAW_TEST_ARTIFACT_DIR")
+                if returncode == 0 and results_dir:
+                    directory = Path(results_dir)
+                    required = [
+                        directory / "junit.xml",
+                        directory / "runtime.json",
+                    ]
+                    if not all(path.is_file() for path in required) or not (
+                        list(directory.glob("nodes*.json"))
+                    ):
+                        log.write("Required pytest evidence is missing\n")
+                        returncode = 1
             except OSError as error:
                 log.write(f"Cannot start test command: {error}\n")
                 returncode = 1
@@ -329,15 +485,8 @@ def main(argv=None):
     segments = [segment]
     if args.tier == "integration" and args.core != "none":
         segments.append(
-            Segment(
-                [
-                    sys.executable,
-                    "-c",
-                    "import shutil,sys; shutil.copyfile("
-                    "'.integration_coverage/integration_subproc', sys.argv[1])",
-                    str(args.output.resolve() / ".coverage"),
-                ],
-                {},
+            integration_coverage_segment(
+                args.output.resolve(),
                 "coverage-copy",
             ),
         )

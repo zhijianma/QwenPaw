@@ -49,7 +49,10 @@ from typing import Any
 import httpx
 import pytest
 
-from tests.integration.helpers import app_startup_wait_timeout
+from tests.integration.helpers import (
+    app_startup_wait_timeout,
+    integration_coverage_directory,
+)
 
 _INTEGRATION_COVERAGE_DIR: Path | None = None
 _COVERAGE_SUBPROC_BASENAME = "integration_subproc"
@@ -104,7 +107,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     if not _integration_coverage_requested():
         return
     root = Path(session.config.rootpath).resolve()
-    _INTEGRATION_COVERAGE_DIR = root / ".integration_coverage"
+    _INTEGRATION_COVERAGE_DIR = integration_coverage_directory(root)
     _INTEGRATION_COVERAGE_DIR.mkdir(parents=True, exist_ok=True)
     if not os.environ.get("PYTEST_XDIST_WORKER"):
         for p in _INTEGRATION_COVERAGE_DIR.glob(
