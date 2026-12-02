@@ -123,6 +123,16 @@ def validate_coverage_sources(directory, expected_sources):
     return sources
 
 
+def write_report_coverage(path, lines, root):
+    """Resolve portable artifact paths before coverage analyzes local files."""
+    data = CoverageData(basename=str(path))
+    data.erase()
+    data.add_lines(
+        {str((root / name).resolve()): value for name, value in lines.items()},
+    )
+    data.write()
+
+
 def expected_coverage_sources(policy, form):
     """Keep scheduled, manual and release coverage ownership explicit."""
     if form not in ("nightly", "release"):

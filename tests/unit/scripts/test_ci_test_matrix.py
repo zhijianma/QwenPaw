@@ -9,7 +9,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from coverage import CoverageData
+from coverage import Coverage, CoverageData
 import pytest
 
 
@@ -757,3 +757,25 @@ def test_slow_e2e_timer_enforces_thirty_minutes(
         )
         == expected
     )
+
+
+def test_normalized_coverage_is_reported_against_checkout_sources(
+    runner,
+    tmp_path,
+):
+    source = tmp_path / "src/qwenpaw/example.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("answer = 41\nanswer += 1\n")
+    datafile = tmp_path / ".coverage"
+    runner.write_report_coverage(
+        datafile,
+        {"src/qwenpaw/example.py": {1}},
+        tmp_path,
+    )
+    reporter = Coverage(data_file=str(datafile), config_file=False)
+    reporter.load()
+    _file, statements, _excluded, missing, _formatted = reporter.analysis2(
+        str(source),
+    )
+    assert statements == [1, 2]
+    assert missing == [2]

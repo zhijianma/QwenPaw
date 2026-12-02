@@ -668,10 +668,10 @@ jobs:
           import shutil
           import subprocess
           import sys
-          from coverage import CoverageData
           from scripts.ci_test_matrix import (
               expected_coverage_sources, load_policy,
               validate_coverage_sources, validate_native_lines,
+              write_report_coverage,
           )
 
           root = Path.cwd()
@@ -692,19 +692,15 @@ jobs:
                       for name, executed in files.items():
                           lines.setdefault(name, set()).update(executed)
                           merged.setdefault(name, set()).update(executed)
-              data = CoverageData(basename=f'.coverage.{tier}')
-              data.erase()
-              data.add_lines(lines)
-              data.write()
+              write_report_coverage(
+                  Path(f'.coverage.{tier}'), lines, Path.cwd(),
+              )
               subprocess.run([
                   sys.executable, '-m', 'coverage', 'xml',
                   f'--data-file=.coverage.{tier}', '--fail-under=0',
                   '-o', f'coverage.{tier}.xml',
               ], check=True)
-          data = CoverageData(basename='.coverage')
-          data.erase()
-          data.add_lines(merged)
-          data.write()
+          write_report_coverage(Path('.coverage'), merged, Path.cwd())
           shutil.copyfile(
               'coverage-artifacts/coverage-data-frontend/coverage.frontend.xml',
               'coverage.frontend.xml',
