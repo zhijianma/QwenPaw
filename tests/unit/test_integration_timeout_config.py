@@ -102,10 +102,20 @@ def test_coverage_shutdown_requires_parent_attempt_lines(
         conftest._shutdown_app(process, Mock(), base)
 
 
-def test_coverage_shutdown_accepts_real_parent_data(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pid_prefix", [None, "", "pid"])
+def test_coverage_shutdown_accepts_real_parent_data(
+    tmp_path,
+    monkeypatch,
+    pid_prefix,
+):
     monkeypatch.setenv("QWENPAW_INTEGRATION_COVERAGE", "1")
     base = tmp_path / "integration_subproc.attempt"
-    _coverage_file(base)
+    suffix = (
+        True
+        if pid_prefix is None
+        else f"host.{pid_prefix}{os.getpid()}.Xparentx"
+    )
+    _coverage_file(base, suffix=suffix)
     process = Mock(pid=os.getpid())
     process.poll.return_value = 0
     conftest._shutdown_app(process, Mock(), base)

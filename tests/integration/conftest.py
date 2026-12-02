@@ -133,13 +133,15 @@ def _shutdown_app(proc, tee_thread, coverage_base=None) -> None:
         return
     assert not forced, f"App PID {proc.pid} forced shutdown lost coverage"
     assert coverage_base is not None, "Missing app coverage identity"
-    # Parallel coverage filenames encode the emitting PID.
+    # Supported coverage versions encode a bare PID or a "pid" prefix.
     # The attempt token excludes prior retries; the PID excludes descendants.
-    files = list(
-        coverage_base.parent.glob(
-            f"{coverage_base.name}.*.pid{proc.pid}.*",
-        ),
-    )
+    files = [
+        path
+        for pid_part in (str(proc.pid), f"pid{proc.pid}")
+        for path in coverage_base.parent.glob(
+            f"{coverage_base.name}.*.{pid_part}.*",
+        )
+    ]
     assert files, f"Missing coverage for app PID {proc.pid}: {coverage_base}"
     for path in files:
         data = CoverageData(basename=str(path))
