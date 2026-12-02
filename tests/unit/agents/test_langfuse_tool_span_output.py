@@ -255,9 +255,11 @@ class TestLangfuseToolSpanMiddleware:
 
     async def test_records_output_on_normal_drain(self, client):
         """Output is recorded exactly once when the consumer fully drains."""
+        resumed = []
 
         async def fake_next_handler():
             yield _text_response("result data")
+            resumed.append(True)
 
         mw = LangfuseToolSpanMiddleware()
         await _run_like_drain(
@@ -266,8 +268,10 @@ class TestLangfuseToolSpanMiddleware:
                 {"tool_call": _tool_call()},
                 fake_next_handler,
             ),
+            stop_at_response=False,
         )
 
+        assert resumed == [True]
         obs = client.observations[0]
         assert _output_updates(obs) == [
             {

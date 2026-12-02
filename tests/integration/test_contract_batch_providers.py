@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of providers.py,
-provider_oauth.py, market.py. Each case drives one endpoint
-with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
 
 import pytest
 from helpers import default_http_timeout
+
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 
 _T = default_http_timeout(15.0)
 
@@ -59,48 +58,6 @@ def test_get_api_models_1(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_models_provider_id_config_2(app_server) -> None:
-    """Contract: PUT /api/models/{provider_id}/config with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/models/integ-unknown-xyz/config",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_models_custom_providers_3(app_server) -> None:
-    """Contract: POST /api/models/custom-providers with empty body is rejected
-    or safely handled."""
-    resp = _req(app_server, "POST", "/api/models/custom-providers", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_models_provider_id_test_4(app_server) -> None:
     """Contract: POST /api/models/{provider_id}/test with empty body is
     rejected or safely
@@ -120,177 +77,6 @@ def test_post_api_models_provider_id_test_4(app_server) -> None:
         422,
         500,
         503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_models_provider_id_discover_5(app_server) -> None:
-    """Contract: POST /api/models/{provider_id}/discover with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/models/integ-unknown-xyz/discover",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_models_provider_id_models_test_6(app_server) -> None:
-    """Contract: POST /api/models/{provider_id}/models/test with empty body is
-    rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/models/integ-unknown-xyz/models/test",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_models_custom_providers_provider_id_7(app_server) -> None:
-    """Contract: DELETE /api/models/custom-providers/{provider_id} with unknown
-    id is rejected
-    or no-op."""
-    resp = _req(
-        app_server,
-        "DELETE",
-        "/api/models/custom-providers/integ-unknown-xyz",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_models_provider_id_models_8(app_server) -> None:
-    """Contract: POST /api/models/{provider_id}/models with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/models/integ-unknown-xyz/models",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_models_provider_id_models_model_id_path_visibility_9(
-    app_server,
-) -> None:
-    """Contract: PUT
-    /api/models/{provider_id}/models/{model_id:path}/visibility with empty
-    body is rejected or safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/models/integ-unknown-xyz/models/integ-unknown-xyz/visibility",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_models_provider_id_models_model_id_path_probe_multimodal_10(
-    app_server,
-) -> None:
-    """Contract: POST
-    /api/models/{provider_id}/models/{model_id:path}/probe-multimodal with
-    empty body is rejected or safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        (
-            "/api/models/integ-unknown-xyz/"
-            "models/integ-unknown-xyz/probe-multimodal"
-        ),
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_models_provider_id_models_model_id_path_11(
-    app_server,
-) -> None:
-    """Contract: DELETE /api/models/{provider_id}/models/{model_id:path} with
-    unknown id is
-    rejected or no-op."""
-    resp = _req(
-        app_server,
-        "DELETE",
-        "/api/models/integ-unknown-xyz/models/integ-unknown-xyz",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
     ), app_server.logs_tail()
 
 
@@ -338,24 +124,6 @@ def test_get_api_models_active_13(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_models_active_14(app_server) -> None:
-    """Contract: PUT /api/models/active with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "PUT", "/api/models/active", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -429,72 +197,6 @@ def test_post_api_models_openrouter_models_filter_17(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_providers_provider_id_oauth_start_32(app_server) -> None:
-    """Contract: POST /api/providers/{provider_id}/oauth/start with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/providers/integ-unknown-xyz/oauth/start",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_providers_provider_id_oauth_callback_33(app_server) -> None:
-    """Contract: GET /api/providers/{provider_id}/oauth/callback with unknown
-    id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/providers/integ-unknown-xyz/oauth/callback",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_providers_provider_id_oauth_status_34(app_server) -> None:
-    """Contract: GET /api/providers/{provider_id}/oauth/status with unknown id
-    yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/providers/integ-unknown-xyz/oauth/status",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_market_providers_35(app_server) -> None:
     """Contract: GET /api/market/providers responds with a parseable payload.
     Contract: GET /api/market/providers responds with a parseable payload."""
@@ -551,3 +253,133 @@ def test_post_api_market_search_37(app_server) -> None:
         500,
         503,
     ), app_server.logs_tail()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        (
+            "PUT",
+            "models/integ-unknown-xyz/config",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "models/integ-unknown-xyz/discover",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "DELETE",
+            "models/custom-providers/integ-unknown-xyz",
+            None,
+            400,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "models/integ-unknown-xyz/models/integ-unknown-xyz/probe-multimodal",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "DELETE",
+            "models/integ-unknown-xyz/models/integ-unknown-xyz",
+            None,
+            400,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "providers/integ-unknown-xyz/oauth/start",
+            {},
+            404,
+            "does not support OAuth",
+        ),
+    ],
+)
+def test_providers_domain_error(
+    app_server,
+    method,
+    path,
+    body,
+    status,
+    reason,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        ("POST", "models/custom-providers", {}, ("body", "id"), "missing"),
+        (
+            "POST",
+            "models/integ-unknown-xyz/models/test",
+            {},
+            ("body", "model_id"),
+            "missing",
+        ),
+        (
+            "POST",
+            "models/integ-unknown-xyz/models",
+            {},
+            ("body", "id"),
+            "missing",
+        ),
+        (
+            "PUT",
+            "models/integ-unknown-xyz/models/integ-unknown-xyz/visibility",
+            {},
+            ("body", "hidden"),
+            "missing",
+        ),
+        ("PUT", "models/active", {}, ("body", "provider_id"), "missing"),
+        (
+            "GET",
+            "providers/integ-unknown-xyz/oauth/callback",
+            None,
+            ("query", "code"),
+            "missing",
+        ),
+        (
+            "GET",
+            "providers/integ-unknown-xyz/oauth/status",
+            None,
+            ("query", "state"),
+            "missing",
+        ),
+    ],
+)
+def test_providers_invalid_request(
+    app_server,
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }

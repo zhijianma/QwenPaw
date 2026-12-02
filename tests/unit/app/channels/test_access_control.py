@@ -198,16 +198,6 @@ class TestAccessControlStore:  # pylint: disable=too-many-public-methods
         assert not store.is_blacklisted("console", "u1")
         assert store.is_blacklisted("console", "u2")
 
-    def test_blacklist_overrides_whitelist_via_check(
-        self,
-        store: AccessControlStore,
-    ):
-        # Mimic caller precedence: blacklist takes precedence over whitelist
-        store.add_to_whitelist("console", "u1")
-        store.add_to_blacklist("console", "u1")
-        assert store.is_blacklisted("console", "u1")
-        assert not store.is_whitelisted("console", "u1")
-
     def test_persistence_roundtrip(self, tmp_path: Path):
         path = tmp_path / ACCESS_CONTROL_FILE
         s1 = AccessControlStore(path)

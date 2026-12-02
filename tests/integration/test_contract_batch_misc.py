@@ -1,19 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of access_control.py,
-mail_access_control.py, console.py, auth.py, approval.py,
-token_usage.py, tools.py, pawapps.py, mcp.py, mcp_oauth.py,
-tool_calls.py, plugins.py, fork.py, healthz.py, messages.py.
-Each case drives one endpoint with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
 
 import pytest
 from helpers import default_http_timeout
+
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 
 _T = default_http_timeout(15.0)
 
@@ -92,30 +89,6 @@ def test_get_api_access_control_pending_all_2(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_access_control_pending_approve_3(app_server) -> None:
-    """Contract: POST /api/access-control/pending/approve with empty body is
-    rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/access-control/pending/approve",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -306,24 +279,6 @@ def test_post_api_access_control_remark_11(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_access_control_username_12(app_server) -> None:
-    """Contract: POST /api/access-control/username with empty body is rejected
-    or safely handled."""
-    resp = _req(app_server, "POST", "/api/access-control/username", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_access_control_channel_13(app_server) -> None:
     """Contract: GET /api/access-control/{channel} with unknown id yields
     client/server-safe
@@ -425,30 +380,6 @@ def test_get_api_mail_access_control_pending_count_17(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_mail_access_control_pending_approve_18(app_server) -> None:
-    """Contract: POST /api/mail-access-control/pending/approve with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/mail-access-control/pending/approve",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_mail_access_control_pending_deny_19(app_server) -> None:
     """Contract: POST /api/mail-access-control/pending/deny with empty body is
     rejected or
@@ -481,30 +412,6 @@ def test_post_api_mail_access_control_pending_dismiss_20(app_server) -> None:
         app_server,
         "POST",
         "/api/mail-access-control/pending/dismiss",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_mail_access_control_pending_remark_21(app_server) -> None:
-    """Contract: POST /api/mail-access-control/pending/remark with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/mail-access-control/pending/remark",
         json={},
     )
     assert resp.status_code in (
@@ -649,42 +556,6 @@ def test_post_api_console_chat_27(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_console_chat_stop_28(app_server) -> None:
-    """Contract: POST /api/console/chat/stop with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/console/chat/stop", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_console_upload_29(app_server) -> None:
-    """Contract: POST /api/console/upload with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/console/upload", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_console_debug_backend_logs_30(app_server) -> None:
     """Contract: GET /api/console/debug/backend-logs responds with a parseable
     payload."""
@@ -825,58 +696,6 @@ def test_post_api_console_chat_task_36(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_console_chat_task_task_id_37(app_server) -> None:
-    """Contract: GET /api/console/chat/task/{task_id} with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/console/chat/task/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_auth_login_38(app_server) -> None:
-    """Contract: POST /api/auth/login with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/auth/login", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_auth_register_39(app_server) -> None:
-    """Contract: POST /api/auth/register with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/auth/register", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_auth_status_40(app_server) -> None:
     """Contract: GET /api/auth/status responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/auth/status")
@@ -893,116 +712,6 @@ def test_get_api_auth_status_40(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_auth_verify_41(app_server) -> None:
-    """Contract: GET /api/auth/verify responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/auth/verify")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_auth_update_profile_42(app_server) -> None:
-    """Contract: POST /api/auth/update-profile with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/auth/update-profile", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_auth_revoke_token_43(app_server) -> None:
-    """Contract: POST /api/auth/revoke-token with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/auth/revoke-token", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_auth_revoke_all_tokens_44(app_server) -> None:
-    """Contract: POST /api/auth/revoke-all-tokens with empty body is rejected
-    or safely handled."""
-    resp = _req(app_server, "POST", "/api/auth/revoke-all-tokens", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_approval_approve_45(app_server) -> None:
-    """Contract: POST /api/approval/approve with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/approval/approve", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_approval_deny_46(app_server) -> None:
-    """Contract: POST /api/approval/deny with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/approval/deny", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1096,30 +805,6 @@ def test_patch_api_tools_tool_name_toggle_51(app_server) -> None:
         app_server,
         "PATCH",
         "/api/tools/integ-unknown-xyz/toggle",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_tools_tool_name_async_execution_52(app_server) -> None:
-    """Contract: PATCH /api/tools/{tool_name}/async-execution with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/tools/integ-unknown-xyz/async-execution",
         json={},
     )
     assert resp.status_code in (
@@ -1246,91 +931,11 @@ def test_get_api_pawapps_app_id_settings_58(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_pawapps_app_id_static_file_path_path_59(app_server) -> None:
-    """Contract: GET /api/pawapps/{app_id}/static/{file_path:path} with unknown
-    id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/pawapps/integ-unknown-xyz/static/integ-unknown-xyz",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_mcp_tools_client_key_path_60(app_server) -> None:
     """Contract: GET /api/mcp/tools/{client_key:path} with unknown id yields
     client/server-safe status."""
     resp = _req(app_server, "GET", "/api/mcp/tools/integ-unknown-xyz")
     _assert_mcp_contract(resp, app_server)
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_mcp_tools_client_key_path_61(app_server) -> None:
-    """Contract: PUT /api/mcp/tools/{client_key:path} with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(app_server, "PUT", "/api/mcp/tools/integ-unknown-xyz", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_mcp_policy_client_key_path_62(app_server) -> None:
-    """Contract: GET /api/mcp/policy/{client_key:path} with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/mcp/policy/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_mcp_policy_client_key_path_63(app_server) -> None:
-    """Contract: PUT /api/mcp/policy/{client_key:path} with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/mcp/policy/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1376,24 +981,6 @@ def test_get_api_mcp_65(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_mcp_66(app_server) -> None:
-    """Contract: POST /api/mcp with empty body is rejected or safely handled.
-    Contract: POST /api/mcp with empty body is rejected or safely handled."""
-    resp = _req(app_server, "POST", "/api/mcp", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_patch_api_mcp_toggle_client_key_path_67(app_server) -> None:
     """Contract: PATCH /api/mcp/toggle/{client_key:path} with empty body is
     rejected or safely
@@ -1434,24 +1021,6 @@ def test_get_api_mcp_client_key_path_68(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_mcp_client_key_path_69(app_server) -> None:
-    """Contract: PUT /api/mcp/{client_key:path} with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "PUT", "/api/mcp/integ-unknown-xyz", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_delete_api_mcp_client_key_path_70(app_server) -> None:
     """Contract: DELETE /api/mcp/{client_key:path} with unknown id is rejected
     or no-op."""
@@ -1463,30 +1032,6 @@ def test_delete_api_mcp_client_key_path_70(app_server) -> None:
         409,
         415,
         422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_mcp_oauth_start_client_key_path_71(app_server) -> None:
-    """Contract: POST /api/mcp/oauth/start/{client_key:path} with empty body is
-    rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/mcp/oauth/start/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
     ), app_server.logs_tail()
 
 
@@ -1734,84 +1279,10 @@ def test_get_api_plugins_catalog_83(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_plugins_install_84(app_server) -> None:
-    """Contract: POST /api/plugins/install with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/plugins/install", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_plugins_upload_85(app_server) -> None:
-    """Contract: POST /api/plugins/upload with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/plugins/upload", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_delete_api_plugins_plugin_id_86(app_server) -> None:
     """Contract: DELETE /api/plugins/{plugin_id} with unknown id is rejected
     or no-op."""
     resp = _req(app_server, "DELETE", "/api/plugins/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_plugins_plugin_id_status_87(app_server) -> None:
-    """Contract: GET /api/plugins/{plugin_id}/status with unknown id yields
-    client/server-safe
-    status."""
-    resp = _req(app_server, "GET", "/api/plugins/integ-unknown-xyz/status")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_plugins_plugin_id_files_file_path_path_88(app_server) -> None:
-    """Contract: GET /api/plugins/{plugin_id}/files/{file_path:path} with
-    unknown id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/plugins/integ-unknown-xyz/files/integ-unknown-xyz",
-    )
     assert resp.status_code in (
         200,
         400,
@@ -1845,24 +1316,6 @@ def test_get_api_plugins_market_search_89(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_fork_agent_90(app_server) -> None:
-    """Contract: POST /api/fork/agent with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/fork/agent", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_healthz_91(app_server) -> None:
     """Contract: GET /api/healthz responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/healthz")
@@ -1881,19 +1334,184 @@ def test_get_api_healthz_91(app_server) -> None:
             pass  # binary / streaming payload
 
 
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_messages_send_92(app_server) -> None:
-    """Contract: POST /api/messages/send with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/messages/send", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        (
+            "POST",
+            "access-control/pending/approve",
+            {},
+            ("body", "entries"),
+            "missing",
+        ),
+        (
+            "POST",
+            "access-control/username",
+            {},
+            ("body", "channel"),
+            "missing",
+        ),
+        (
+            "POST",
+            "mail-access-control/pending/approve",
+            {},
+            ("body", "entries"),
+            "missing",
+        ),
+        (
+            "POST",
+            "mail-access-control/pending/remark",
+            {},
+            ("body", "agent_id"),
+            "missing",
+        ),
+        ("POST", "console/chat/stop", {}, ("query", "chat_id"), "missing"),
+        ("POST", "console/upload", {}, ("body", "file"), "missing"),
+        ("POST", "auth/login", {}, ("body", "username"), "missing"),
+        ("POST", "auth/register", {}, ("body", "username"), "missing"),
+        (
+            "POST",
+            "auth/update-profile",
+            {},
+            ("body", "current_password"),
+            "missing",
+        ),
+        ("POST", "approval/approve", {}, ("body", "request_id"), "missing"),
+        ("POST", "approval/deny", {}, ("body", "request_id"), "missing"),
+        (
+            "PATCH",
+            "tools/integ-unknown-xyz/async-execution",
+            {},
+            ("body", "async_execution"),
+            "missing",
+        ),
+        ("POST", "mcp", {}, ("body", "client_key"), "missing"),
+        (
+            "POST",
+            "mcp/oauth/start/integ-unknown-xyz",
+            {},
+            ("body", "url"),
+            "missing",
+        ),
+        ("POST", "plugins/install", {}, ("body", "source"), "missing"),
+        ("POST", "plugins/upload", {}, ("body", "file"), "missing"),
+        ("POST", "fork/agent", {}, ("body", "agent_id"), "missing"),
+        ("POST", "messages/send", {}, ("body", "channel"), "missing"),
+    ],
+)
+def test_misc_invalid_request(
+    app_server,
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        (
+            "GET",
+            "console/chat/task/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "auth/revoke-token",
+            {},
+            403,
+            "Authentication is not enabled",
+        ),
+        (
+            "POST",
+            "auth/revoke-all-tokens",
+            {},
+            403,
+            "Authentication is not enabled",
+        ),
+        (
+            "GET",
+            "pawapps/integ-unknown-xyz/static/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PUT",
+            "mcp/tools/integ-unknown-xyz",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "mcp/policy/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PUT",
+            "mcp/policy/integ-unknown-xyz",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PUT",
+            "mcp/integ-unknown-xyz",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "plugins/integ-unknown-xyz/status",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "plugins/integ-unknown-xyz/files/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+    ],
+)
+def test_misc_domain_error(app_server, method, path, body, status, reason):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()
+
+
+def test_disabled_auth_accepts_anonymous_verification(app_server):
+    status = app_server.api_request("GET", "/api/auth/status")
+    assert status.status_code == 200
+    assert status.json()["enabled"] is False
+    response = app_server.api_request("GET", "/api/auth/verify")
+    assert response.status_code == 200
+    assert response.json()["valid"] is True

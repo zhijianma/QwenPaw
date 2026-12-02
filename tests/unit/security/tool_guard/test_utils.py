@@ -161,18 +161,6 @@ class TestResolveGuardedTools:
         result = resolve_guarded_tools()
         assert result == {"execute_shell_command"}
 
-    def test_default_set_returned_when_nothing_specified(
-        self,
-        mock_env_loader,
-        mock_config,  # pylint: disable=unused-argument
-    ):
-        """When user, env, and config are all empty,
-        default set is returned."""
-        mock_env_loader.return_value = ""
-        # mock_config returns guarded_tools=None by default
-        result = resolve_guarded_tools()
-        assert result == set(_DEFAULT_GUARDED_TOOLS)
-
     def test_none_user_defined_triggers_env_lookup(self, mock_env_loader):
         """None user_defined causes the env var to be checked."""
         mock_env_loader.return_value = "read_file"

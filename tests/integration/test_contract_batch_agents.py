@@ -1,11 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of agents.py, agent_status.py,
-agent_stats.py, loops.py, harnesses.py, coding_mode.py.
-Each case drives one endpoint with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
@@ -13,6 +10,7 @@ from __future__ import annotations
 import pytest
 from helpers import default_http_timeout
 
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 _T = default_http_timeout(15.0)
 
 
@@ -35,125 +33,6 @@ def _req(app_server, method, path, **kw):
         # open; a read timeout still proves the endpoint is reachable and
         # its handler executed.
         return _TimeoutStub()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_agents_1(app_server) -> None:
-    """Contract: GET /api/agents responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/agents")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_agents_order_2(app_server) -> None:
-    """Contract: PUT /api/agents/order with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "PUT", "/api/agents/order", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_agents_agentid_pin_3(app_server) -> None:
-    """Contract: PATCH /api/agents/{agentId}/pin with empty body is rejected
-    or safely handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/agents/integ-unknown-xyz/pin",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_agents_agentid_4(app_server) -> None:
-    """Contract: GET /api/agents/{agentId} with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/agents/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_agents_agentid_backend_settings_5(app_server) -> None:
-    """Contract: PATCH /api/agents/{agentId}/backend-settings with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/agents/integ-unknown-xyz/backend-settings",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_agents_6(app_server) -> None:
-    """Contract: POST /api/agents with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/agents", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -181,48 +60,6 @@ def test_post_api_agents_agentid_copy_7(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_agents_agentid_8(app_server) -> None:
-    """Contract: PUT /api/agents/{agentId} with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "PUT", "/api/agents/integ-unknown-xyz", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_agents_agentid_model_settings_9(app_server) -> None:
-    """Contract: PATCH /api/agents/{agentId}/model-settings with empty body is
-    rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/agents/integ-unknown-xyz/model-settings",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_agents_agentid_memory_reindex_10(app_server) -> None:
     """Contract: POST /api/agents/{agentId}/memory/reindex with empty body is
     rejected or
@@ -231,107 +68,6 @@ def test_post_api_agents_agentid_memory_reindex_10(app_server) -> None:
         app_server,
         "POST",
         "/api/agents/integ-unknown-xyz/memory/reindex",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_agents_agentid_memory_runtime_status_11(app_server) -> None:
-    """Contract: GET /api/agents/{agentId}/memory/runtime-status with unknown
-    id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/agents/integ-unknown-xyz/memory/runtime-status",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_agents_agentid_memory_status_12(app_server) -> None:
-    """Contract: GET /api/agents/{agentId}/memory/status with unknown id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/agents/integ-unknown-xyz/memory/status",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_agents_agentid_memory_graph_13(app_server) -> None:
-    """Contract: GET /api/agents/{agentId}/memory/graph with unknown id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/agents/integ-unknown-xyz/memory/graph",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_agents_agentid_14(app_server) -> None:
-    """Contract: DELETE /api/agents/{agentId} with unknown id is rejected or
-    no-op."""
-    resp = _req(app_server, "DELETE", "/api/agents/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_agents_agentid_toggle_15(app_server) -> None:
-    """Contract: PATCH /api/agents/{agentId}/toggle with empty body is rejected
-    or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/agents/integ-unknown-xyz/toggle",
         json={},
     )
     assert resp.status_code in (
@@ -469,47 +205,6 @@ def test_get_api_loops_custom_21(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_loops_custom_22(app_server) -> None:
-    """Contract: POST /api/loops/custom with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/loops/custom", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_loops_custom_mode_id_23(app_server) -> None:
-    """Contract: PUT /api/loops/custom/{mode_id} with empty body is rejected
-    or safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/loops/custom/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_delete_api_loops_custom_mode_id_24(app_server) -> None:
     """Contract: DELETE /api/loops/custom/{mode_id} with unknown id is
     rejected or no-op."""
@@ -566,54 +261,6 @@ def test_get_api_harnesses_26(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_harnesses_provider_id_models_27(app_server) -> None:
-    """Contract: GET /api/harnesses/{provider_id}/models with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/harnesses/integ-unknown-xyz/models")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_harnesses_provider_id_mcp_28(app_server) -> None:
-    """Contract: GET /api/harnesses/{provider_id}/mcp with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/harnesses/integ-unknown-xyz/mcp")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_harnesses_provider_id_skills_29(app_server) -> None:
-    """Contract: GET /api/harnesses/{provider_id}/skills with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/harnesses/integ-unknown-xyz/skills")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -687,19 +334,128 @@ def test_get_api_coding_mode_33(app_server) -> None:
             pass  # binary / streaming payload
 
 
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_coding_mode_34(app_server) -> None:
-    """Contract: POST /api/coding-mode with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/coding-mode", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        ("PUT", "agents/order", {}, ("body", "agent_ids"), "missing"),
+        (
+            "PATCH",
+            "agents/integ-unknown-xyz/pin",
+            {},
+            ("body", "pinned"),
+            "missing",
+        ),
+        ("POST", "agents", {}, ("body", "name"), "missing"),
+        ("PUT", "agents/integ-unknown-xyz", {}, ("body", "id"), "missing"),
+        (
+            "PATCH",
+            "agents/integ-unknown-xyz/toggle",
+            {},
+            ("body", "enabled"),
+            "missing",
+        ),
+        ("POST", "loops/custom", {}, ("body", "id"), "missing"),
+        (
+            "PUT",
+            "loops/custom/integ-unknown-xyz",
+            {},
+            ("body", "id"),
+            "missing",
+        ),
+        ("POST", "coding-mode", {}, ("body", "enabled"), "missing"),
+    ],
+)
+def test_agents_invalid_request(
+    app_server,
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        (
+            "PATCH",
+            "agents/integ-unknown-xyz/backend-settings",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PATCH",
+            "agents/integ-unknown-xyz/model-settings",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "agents/integ-unknown-xyz/memory/runtime-status",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "agents/integ-unknown-xyz/memory/status",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "agents/integ-unknown-xyz/memory/graph",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+    ],
+)
+def test_agents_domain_error(app_server, method, path, body, status, reason):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()
+
+
+@pytest.mark.parametrize(
+    "method, path, body",
+    [
+        ("GET", "harnesses/integ-unknown-xyz/models", None),
+        ("GET", "harnesses/integ-unknown-xyz/mcp", None),
+        ("GET", "harnesses/integ-unknown-xyz/skills", None),
+    ],
+)
+def test_agents_missing_backend(app_server, method, path, body):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 404, response.text
+    assert response.json()["detail"] == {
+        "code": "backend_unavailable",
+        "backend_id": "integ-unknown-xyz",
+    }

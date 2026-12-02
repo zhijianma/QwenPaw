@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of config.py, settings.py, envs.py.
-Each case drives one endpoint with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 from helpers import default_http_timeout
+
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 
 _T = default_http_timeout(15.0)
 
@@ -34,26 +36,6 @@ def _req(app_server, method, path, **kw):
         # open; a read timeout still proves the endpoint is reachable and
         # its handler executed.
         return _TimeoutStub()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_channels_1(app_server) -> None:
-    """Contract: GET /api/config/channels responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/config/channels")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
 
 
 @pytest.mark.integration
@@ -96,177 +78,6 @@ def test_get_api_config_channels_schemas_3(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_channels_4(app_server) -> None:
-    """Contract: PUT /api/config/channels with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "PUT", "/api/config/channels", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_channels_channel_name_health_5(app_server) -> None:
-    """Contract: GET /api/config/channels/{channel_name}/health with unknown id
-    yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/config/channels/integ-unknown-xyz/health",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_config_channels_channel_name_restart_6(app_server) -> None:
-    """Contract: POST /api/config/channels/{channel_name}/restart with empty
-    body is rejected
-    or safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/config/channels/integ-unknown-xyz/restart",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_channels_channel_qrcode_7(app_server) -> None:
-    """Contract: GET /api/config/channels/{channel}/qrcode with unknown id
-    yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/config/channels/integ-unknown-xyz/qrcode",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_channels_channel_qrcode_status_8(app_server) -> None:
-    """Contract: GET /api/config/channels/{channel}/qrcode/status with unknown
-    id yields
-    client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/config/channels/integ-unknown-xyz/qrcode/status",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_channels_channel_name_9(app_server) -> None:
-    """Contract: GET /api/config/channels/{channel_name} with unknown id yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/config/channels/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_config_channels_channel_name_conflict_check_10(
-    app_server,
-) -> None:
-    """Contract: POST /api/config/channels/{channel_name}/conflict-check with
-    empty body is
-    rejected or safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/config/channels/integ-unknown-xyz/conflict-check",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_channels_channel_name_11(app_server) -> None:
-    """Contract: PUT /api/config/channels/{channel_name} with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/config/channels/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -326,64 +137,6 @@ def test_get_api_config_acp_node_runtime_14(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_acp_node_runtime_15(app_server) -> None:
-    """Contract: PUT /api/config/acp/node-runtime with empty body is rejected
-    or safely handled."""
-    resp = _req(app_server, "PUT", "/api/config/acp/node-runtime", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_acp_agent_name_16(app_server) -> None:
-    """Contract: GET /api/config/acp/{agent_name} with unknown id yields
-    client/server-safe
-    status."""
-    resp = _req(app_server, "GET", "/api/config/acp/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_acp_agent_name_17(app_server) -> None:
-    """Contract: PUT /api/config/acp/{agent_name} with empty body is rejected
-    or safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/config/acp/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -506,24 +259,6 @@ def test_get_api_config_user_timezone_23(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_config_user_timezone_24(app_server) -> None:
-    """Contract: PUT /api/config/user-timezone with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "PUT", "/api/config/user-timezone", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_config_security_tool_guard_25(app_server) -> None:
     """Contract: GET /api/config/security/tool-guard responds with a parseable
     payload."""
@@ -617,60 +352,6 @@ def test_put_api_config_security_sandbox_29(app_server) -> None:
     """Contract: PUT /api/config/security/sandbox with empty body is rejected
     or safely handled."""
     resp = _req(app_server, "PUT", "/api/config/security/sandbox", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_config_security_sandbox_deny_paths_protection_30(
-    app_server,
-) -> None:
-    """Contract: GET /api/config/security/sandbox/deny-paths-protection
-    responds with a
-    parseable payload."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/config/security/sandbox/deny-paths-protection",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_security_sandbox_deny_paths_protection_31(
-    app_server,
-) -> None:
-    """Contract: PUT /api/config/security/sandbox/deny-paths-protection with
-    empty body is
-    rejected or safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/config/security/sandbox/deny-paths-protection",
-        json={},
-    )
     assert resp.status_code in (
         200,
         400,
@@ -798,101 +479,6 @@ def test_get_api_config_security_skill_scanner_blocked_history_36(
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_delete_api_config_security_skill_scanner_blocked_history_37(
-    app_server,
-) -> None:
-    """Contract: DELETE /api/config/security/skill-scanner/blocked-history with
-    unknown id is
-    rejected or no-op."""
-    resp = _req(
-        app_server,
-        "DELETE",
-        "/api/config/security/skill-scanner/blocked-history",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_config_security_skill_scanner_blocked_history_index_38(
-    app_server,
-) -> None:
-    """Contract: DELETE
-    /api/config/security/skill-scanner/blocked-history/{index} with
-    unknown id is rejected or no-op."""
-    resp = _req(
-        app_server,
-        "DELETE",
-        "/api/config/security/skill-scanner/blocked-history/integ-unknown-xyz",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_config_security_skill_scanner_whitelist_39(
-    app_server,
-) -> None:
-    """Contract: POST /api/config/security/skill-scanner/whitelist with empty
-    body is rejected
-    or safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/config/security/skill-scanner/whitelist",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_config_security_skill_scanner_whitelist_skill_name_40(
-    app_server,
-) -> None:
-    """Contract: DELETE
-    /api/config/security/skill-scanner/whitelist/{skill_name} with unknown
-    id is rejected or no-op."""
-    resp = _req(
-        app_server,
-        "DELETE",
-        "/api/config/security/skill-scanner/whitelist/integ-unknown-xyz",
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_config_security_allow_no_auth_hosts_41(app_server) -> None:
     """Contract: GET /api/config/security/allow-no-auth-hosts responds with a
     parseable payload."""
@@ -910,30 +496,6 @@ def test_get_api_config_security_allow_no_auth_hosts_41(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_config_security_allow_no_auth_hosts_42(app_server) -> None:
-    """Contract: PUT /api/config/security/allow-no-auth-hosts with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/config/security/allow-no-auth-hosts",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1087,3 +649,210 @@ def test_delete_api_envs_key_50(app_server) -> None:
         415,
         422,
     ), app_server.logs_tail()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        (
+            "GET",
+            "config/channels/integ-unknown-xyz/health",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "config/channels/integ-unknown-xyz/restart",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "config/channels/integ-unknown-xyz/qrcode",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "GET",
+            "config/channels/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "POST",
+            "config/channels/integ-unknown-xyz/conflict-check",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PUT",
+            "config/channels/integ-unknown-xyz",
+            {},
+            404,
+            "integ-unknown-xyz",
+        ),
+        ("PUT", "config/user-timezone", {}, 400, "timezone is required"),
+        (
+            "DELETE",
+            "config/security/skill-scanner/whitelist/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+    ],
+)
+def test_config_domain_error(app_server, method, path, body, status, reason):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        (
+            "GET",
+            "config/channels/integ-unknown-xyz/qrcode/status",
+            None,
+            ("query", "token"),
+            "missing",
+        ),
+        (
+            "PUT",
+            "config/security/sandbox/deny-paths-protection",
+            {},
+            ("body", "enabled"),
+            "missing",
+        ),
+        (
+            "DELETE",
+            "config/security/skill-scanner/blocked-history/integ-unknown-xyz",
+            None,
+            ("path", "index"),
+            "int_parsing",
+        ),
+        (
+            "POST",
+            "config/security/skill-scanner/whitelist",
+            {},
+            ("body", "skill_name"),
+            "missing",
+        ),
+        (
+            "PUT",
+            "config/security/allow-no-auth-hosts",
+            {},
+            ("body", "hosts"),
+            "missing",
+        ),
+    ],
+)
+def test_config_invalid_request(
+    app_server,
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }
+
+
+def test_empty_channel_update_preserves_configuration(app_server):
+    path = "/api/config/channels"
+    before = app_server.api_request("GET", path)
+    assert before.status_code == 200
+    assert "console" in before.json()
+    update = app_server.api_request("PUT", path, json={})
+    assert update.status_code == 200
+    after = app_server.api_request("GET", path)
+    assert after.status_code == 200
+    assert after.json() == before.json()
+
+
+def test_empty_node_runtime_update_clears_the_override(app_server):
+    path = "/api/config/acp/node-runtime"
+    configured = app_server.api_request("GET", path)
+    assert configured.status_code == 200
+    available = configured.json()["effective_node_path"]
+    if available:
+        set_path = app_server.api_request(
+            "PUT",
+            path,
+            json={"node_path": available},
+        )
+        assert set_path.status_code == 200
+        assert set_path.json()["node_path"] == available
+    cleared = app_server.api_request("PUT", path, json={})
+    assert cleared.status_code == 200
+    saved = app_server.api_request("GET", path)
+    assert saved.status_code == 200
+    assert saved.json()["node_path"] == ""
+
+
+def test_acp_agent_creation_is_readable(app_server):
+    path = "/api/config/acp/integ-contract-acp"
+    missing = app_server.api_request("GET", path)
+    assert missing.status_code == 404
+    assert "integ-contract-acp" in missing.json()["detail"]
+    updated = app_server.api_request(
+        "PUT",
+        path,
+        json={"enabled": False, "command": "audit-command"},
+    )
+    assert updated.status_code == 200
+    saved = app_server.api_request("GET", path)
+    assert saved.status_code == 200
+    assert saved.json()["command"] == "audit-command"
+    assert saved.json()["enabled"] is False
+
+
+def test_deny_paths_protection_reports_platform_capability(app_server):
+    response = app_server.api_request(
+        "GET",
+        "/api/config/security/sandbox/deny-paths-protection",
+    )
+    assert response.status_code == 200
+    state = response.json()
+    assert state["platform_supported"] is (sys.platform == "win32")
+    if not state["platform_supported"]:
+        assert state["active"] is False
+        assert state["protected_paths"] == []
+
+
+def test_cleared_scanner_history_reads_back_empty(app_server):
+    path = "/api/config/security/skill-scanner/blocked-history"
+    # The scanner writes this history in the isolated server's working dir.
+    history = app_server.working_dir / "skill_scanner_blocked.json"
+    history.write_text('[{"skill_name": "audit-blocked"}]', encoding="utf-8")
+    before = app_server.api_request("GET", path)
+    assert before.status_code == 200
+    assert [row["skill_name"] for row in before.json()] == ["audit-blocked"]
+    cleared = app_server.api_request("DELETE", path)
+    assert cleared.status_code == 200
+    assert cleared.json()["cleared"] is True
+    remaining = app_server.api_request("GET", path)
+    assert remaining.status_code == 200
+    assert remaining.json() == []

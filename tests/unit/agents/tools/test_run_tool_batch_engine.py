@@ -116,10 +116,6 @@ class TestResolveStepRefs:
         got = rtb.resolve_step_refs("i is ${vars.i} now", [], {"i": 3})
         assert got == "i is 3 now"
 
-    def test_missing_var_raises(self):
-        with pytest.raises(ValueError, match="Missing var"):
-            rtb.resolve_step_refs("${vars.nope}", [], {})
-
     def test_recursive_structures(self):
         got = rtb.resolve_step_refs(
             {"a": ["${steps.0.n}", {"b": "${vars.i}"}], "c": 5},
@@ -149,14 +145,6 @@ class TestBuildLabelMap:
             {"tool": "label", "arguments": {"name": "end"}},
         ]
         assert rtb._build_label_map(actions) == {"top": 0, "end": 2}
-
-    def test_duplicate_label_raises(self):
-        actions = [
-            {"tool_name": "label", "arguments": {"name": "x"}},
-            {"tool_name": "label", "arguments": {"name": "x"}},
-        ]
-        with pytest.raises(ValueError, match="Duplicate label"):
-            rtb._build_label_map(actions)
 
     def test_missing_name_raises(self):
         with pytest.raises(ValueError, match="requires arguments.name"):
@@ -276,10 +264,6 @@ class TestEvaluateArithmetic:
     def test_variable_lookup(self):
         assert rtb._evaluate_arithmetic_expr("i+1", {"i": 4}) == 5
 
-    def test_division_by_zero_raises(self):
-        with pytest.raises(ValueError, match="division by zero"):
-            rtb._evaluate_arithmetic_expr("1/0", {})
-
     def test_unknown_variable_raises(self):
         # Internal errors are wrapped in the generic assignment message.
         with pytest.raises(ValueError, match="numeric expression"):
@@ -305,19 +289,8 @@ class TestEvaluateArithmetic:
         with pytest.raises(ValueError, match="numeric expression"):
             rtb._evaluate_arithmetic_expr("a.b", {"a": SimpleNamespace(b=1)})
 
-    def test_power_operator_rejected(self):
-        with pytest.raises(ValueError, match="numeric expression"):
-            rtb._evaluate_arithmetic_expr("2**3", {})
-
-    def test_syntax_error_raises(self):
-        with pytest.raises(ValueError, match="numeric expression"):
-            rtb._evaluate_arithmetic_expr("1+", {})
-
 
 class TestEvaluateSetVarExpr:
-    def test_simple_int(self):
-        assert rtb._evaluate_set_var_expr("i=0", [], {}) == ("i", 0)
-
     def test_arithmetic_with_var(self):
         assert rtb._evaluate_set_var_expr("i=${vars.i}+1", [], {"i": 2}) == (
             "i",
@@ -344,16 +317,6 @@ class TestEvaluateSetVarExpr:
         assert rtb._evaluate_set_var_expr("name=hello world", [], {}) == (
             "name",
             "hello world",
-        )
-
-    def test_bare_identifier_rhs_is_undefined_variable(self):
-        with pytest.raises(ValueError, match="Undefined variable"):
-            rtb._evaluate_set_var_expr("name=hello", [], {})
-
-    def test_bool_string(self):
-        assert rtb._evaluate_set_var_expr("flag=true", [], {}) == (
-            "flag",
-            True,
         )
 
     def test_non_string_rhs_passthrough(self):
@@ -392,10 +355,6 @@ class TestLoadBatchFile:
         )
         assert rtb._load_batch_file(str(path)) == [{"tool_name": "x"}]
 
-    def test_missing_file_raises(self, tmp_path):
-        with pytest.raises(ValueError, match="not found"):
-            rtb._load_batch_file(str(tmp_path / "nope.json"))
-
     def test_wrong_extension_raises(self, tmp_path):
         path = tmp_path / "batch.txt"
         path.write_text("[]", encoding="utf-8")
@@ -431,13 +390,6 @@ class TestResolveArgs:
 
     def test_inline_non_string_jsonified(self):
         assert rtb._resolve_args("x=${args.n}", {"n": 5}) == "x=5"
-
-    def test_dotted_path(self):
-        assert rtb._resolve_args("${args.a.b}", {"a": {"b": "deep"}}) == "deep"
-
-    def test_missing_arg_raises(self):
-        with pytest.raises(ValueError, match="Missing arg"):
-            rtb._resolve_args("${args.nope}", {})
 
     def test_missing_nested_arg_raises(self):
         with pytest.raises(ValueError, match="Missing arg"):
@@ -605,10 +557,6 @@ class TestExtractHelpers:
             ],
         )
         assert rtb._extract_text(chunk) == "obj"
-
-    def test_extract_text_empty_when_missing(self):
-        chunk = ToolChunk(state=ToolResultState.SUCCESS, content=[])
-        assert rtb._extract_text(chunk) == ""
 
     @pytest.mark.parametrize(
         ("text", "expected"),

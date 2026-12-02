@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of skills.py, skills_stream.py,
-frontend_plugin.py. Each case drives one endpoint with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
 
 import pytest
 from helpers import default_http_timeout
+
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 
 _T = default_http_timeout(15.0)
 
@@ -262,60 +262,6 @@ def test_get_api_skills_pool_builtin_notice_11(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_skills_12(app_server) -> None:
-    """Contract: POST /api/skills with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/skills", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_skills_upload_13(app_server) -> None:
-    """Contract: POST /api/skills/upload with empty body is rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/skills/upload", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_skills_pool_create_14(app_server) -> None:
-    """Contract: POST /api/skills/pool/create with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/skills/pool/create", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_put_api_skills_pool_save_15(app_server) -> None:
     """Contract: PUT /api/skills/pool/save with empty body is rejected or
     safely handled."""
@@ -338,24 +284,6 @@ def test_post_api_skills_pool_upload_zip_16(app_server) -> None:
     """Contract: POST /api/skills/pool/upload-zip with empty body is rejected
     or safely handled."""
     resp = _req(app_server, "POST", "/api/skills/pool/upload-zip", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_skills_pool_import_17(app_server) -> None:
-    """Contract: POST /api/skills/pool/import with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/skills/pool/import", json={})
     assert resp.status_code in (
         200,
         400,
@@ -568,30 +496,6 @@ def test_put_api_skills_pool_skill_name_tags_27(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_skills_pool_skill_name_auto_update_28(app_server) -> None:
-    """Contract: PUT /api/skills/pool/{skill_name}/auto-update with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/skills/pool/integ-unknown-xyz/auto-update",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_put_api_skills_pool_skill_name_auto_sync_29(app_server) -> None:
     """Contract: PUT /api/skills/pool/{skill_name}/auto-sync with empty body is
     rejected or
@@ -600,30 +504,6 @@ def test_put_api_skills_pool_skill_name_auto_sync_29(app_server) -> None:
         app_server,
         "PUT",
         "/api/skills/pool/integ-unknown-xyz/auto-sync",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_skills_pool_skill_name_automation_30(app_server) -> None:
-    """Contract: PUT /api/skills/pool/{skill_name}/automation with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/skills/pool/integ-unknown-xyz/automation",
         json={},
     )
     assert resp.status_code in (
@@ -936,25 +816,6 @@ def test_delete_api_skills_skill_name_config_45(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_skills_ai_optimize_stream_46(app_server) -> None:
-    """Contract: POST /api/skills/ai/optimize/stream with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/skills/ai/optimize/stream", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_frontend_plugin_47(app_server) -> None:
     """Contract: GET /api/frontend_plugin responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/frontend_plugin")
@@ -973,24 +834,77 @@ def test_get_api_frontend_plugin_47(app_server) -> None:
             pass  # binary / streaming payload
 
 
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_frontend_plugin_plugin_id_files_file_path_path_48(
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        ("POST", "skills", {}, ("body", "name"), "missing"),
+        ("POST", "skills/upload", {}, ("body", "file"), "missing"),
+        ("POST", "skills/pool/create", {}, ("body", "name"), "missing"),
+        ("POST", "skills/pool/import", {}, ("body", "bundle_url"), "missing"),
+        (
+            "PUT",
+            "skills/pool/integ-unknown-xyz/auto-update",
+            {},
+            ("body", "enabled"),
+            "missing",
+        ),
+        (
+            "POST",
+            "skills/ai/optimize/stream",
+            {},
+            ("body", "content"),
+            "missing",
+        ),
+    ],
+)
+def test_skills_invalid_request(
     app_server,
-) -> None:
-    """Contract: GET /api/frontend_plugin/{plugin_id}/files/{file_path:path}
-    with unknown id
-    yields client/server-safe status."""
-    resp = _req(
-        app_server,
-        "GET",
-        "/api/frontend_plugin/integ-unknown-xyz/files/integ-unknown-xyz",
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
     )
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        (
+            "PUT",
+            "skills/pool/integ-unknown-xyz/automation",
+            {},
+            422,
+            "At least one automation setting is required",
+        ),
+        (
+            "GET",
+            "frontend_plugin/integ-unknown-xyz/files/integ-unknown-xyz",
+            None,
+            404,
+            "Plugin frontend is unavailable",
+        ),
+    ],
+)
+def test_skills_domain_error(app_server, method, path, body, status, reason):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()

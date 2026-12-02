@@ -174,7 +174,9 @@ class TestWasInterrupted:
             assert await pr._was_interrupted(baseline, workspace) is False
 
     async def test_naive_baseline_coerced(self):
-        baseline = datetime.now(timezone.utc) - timedelta(minutes=10)
+        baseline = (
+            datetime.now(timezone.utc) - timedelta(minutes=10)
+        ).replace(tzinfo=None)
         chat = SimpleNamespace(
             id="c1",
             updated_at=datetime.now(timezone.utc),

@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated endpoint contract tests (coverage sprint batch 4).
+"""HTTP contract probes and explicit regression checks.
 
-Covers the HTTP surface of workspace.py, project_directory.py, git.py,
-checkpoints.py, backup.py. Each case drives one endpoint with a
-safe payload (unknown ids / empty bodies) and asserts the contract status
-set, so the router + service code paths execute without mutating state.
+Unverified duplicate candidates remain until equivalent HTTP coverage is
+established. Strengthened cases assert errors or state through app_server.
 """
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from helpers import default_http_timeout
+
+pytestmark = [pytest.mark.integration, pytest.mark.p1]
 
 _T = default_http_timeout(15.0)
 
@@ -58,71 +60,9 @@ def test_get_api_workspace_files_1(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_workspace_files_md_name_2(app_server) -> None:
-    """Contract: GET /api/workspace/files/{md_name} with unknown id yields
-    client/server-safe
-    status."""
-    resp = _req(app_server, "GET", "/api/workspace/files/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_workspace_files_md_name_3(app_server) -> None:
-    """Contract: PUT /api/workspace/files/{md_name} with empty body is rejected
-    or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/workspace/files/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_tree_4(app_server) -> None:
     """Contract: GET /api/workspace/tree responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/workspace/tree")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_file_metadata_5(app_server) -> None:
-    """Contract: GET /api/workspace/file-metadata responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/file-metadata")
     assert resp.status_code in (
         200,
         400,
@@ -326,43 +266,6 @@ def test_put_api_workspace_code_files_file_path_path_14(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_workspace_watch_15(app_server) -> None:
-    """Contract: GET /api/workspace/watch responds (stream mode).
-
-    /api/workspace/watch is an SSE streaming endpoint: the server keeps
-    the connection open and emits bytes indefinitely, so a blocking
-    request never returns and hangs until pytest-timeout kills the
-    worker (observed on CI: 300s hard timeout on macOS). This case
-    therefore opens the request in stream mode and verifies only the
-    response status code, closing the connection immediately without
-    draining the body. The contract asserted here is reachability +
-    status set, not payload content.
-    """
-    import httpx
-
-    try:
-        with app_server.client.stream(
-            "GET",
-            f"{app_server.base_url}/api/workspace/watch",
-            timeout=_T,
-        ) as resp:
-            status = resp.status_code
-    except (httpx.ReadTimeout, httpx.ConnectTimeout):
-        # Connection established and held open proves the endpoint is
-        # reachable and its handler executed.
-        status = 200
-    assert status in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_memory_16(app_server) -> None:
     """Contract: GET /api/workspace/memory responds with a parseable payload.
     Contract: GET /api/workspace/memory responds with a parseable payload."""
@@ -380,47 +283,6 @@ def test_get_api_workspace_memory_16(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_memory_md_path_path_17(app_server) -> None:
-    """Contract: GET /api/workspace/memory/{md_path:path} with unknown id
-    yields
-    client/server-safe status."""
-    resp = _req(app_server, "GET", "/api/workspace/memory/integ-unknown-xyz")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_workspace_memory_md_path_path_18(app_server) -> None:
-    """Contract: PUT /api/workspace/memory/{md_path:path} with empty body is
-    rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/workspace/memory/integ-unknown-xyz",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -525,30 +387,6 @@ def test_get_api_workspace_transcription_provider_type_23(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_workspace_transcription_provider_type_24(app_server) -> None:
-    """Contract: PUT /api/workspace/transcription-provider-type with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/workspace/transcription-provider-type",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -667,43 +505,6 @@ def test_put_api_workspace_transcription_model(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_workspace_transcribe_28(app_server) -> None:
-    """Contract: POST /api/workspace/transcribe with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/workspace/transcribe", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_workspace_embedding_test_29(app_server) -> None:
-    """Contract: POST /api/workspace/embedding/test with empty body is rejected
-    or safely
-    handled."""
-    resp = _req(app_server, "POST", "/api/workspace/embedding/test", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_running_config_30(app_server) -> None:
     """Contract: GET /api/workspace/running-config responds with a parseable
     payload."""
@@ -764,30 +565,6 @@ def test_get_api_workspace_system_prompt_files_32(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_put_api_workspace_system_prompt_files_33(app_server) -> None:
-    """Contract: PUT /api/workspace/system-prompt-files with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PUT",
-        "/api/workspace/system-prompt-files",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_commands_available_36(app_server) -> None:
     """Contract: GET /api/workspace/commands/available responds with a
     parseable payload."""
@@ -826,49 +603,6 @@ def test_get_api_workspace_project_directory_37(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_put_api_workspace_project_directory_38(app_server) -> None:
-    """Contract: PUT /api/workspace/project-directory with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(app_server, "PUT", "/api/workspace/project-directory", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_workspace_project_directory_create_39(app_server) -> None:
-    """Contract: POST /api/workspace/project-directory/create with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/workspace/project-directory/create",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -977,53 +711,6 @@ def test_get_api_workspace_project_directory_browse_dirs_43(
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_workspace_project_directory_browse_dirs_create_44(
-    app_server,
-) -> None:
-    """Contract: POST /api/workspace/project-directory/browse-dirs/create with
-    empty body is
-    rejected or safely handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/workspace/project-directory/browse-dirs/create",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_project_directory_list_45(app_server) -> None:
-    """Contract: GET /api/workspace/project-directory/list responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/workspace/project-directory/list")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_git_status_46(app_server) -> None:
     """Contract: GET /api/workspace/git/status responds with a parseable
     payload."""
@@ -1062,24 +749,6 @@ def test_get_api_workspace_git_branches_47(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_workspace_git_checkout_48(app_server) -> None:
-    """Contract: POST /api/workspace/git/checkout with empty body is rejected
-    or safely handled."""
-    resp = _req(app_server, "POST", "/api/workspace/git/checkout", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1141,67 +810,10 @@ def test_post_api_workspace_git_unstage_51(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_post_api_workspace_git_commit_52(app_server) -> None:
-    """Contract: POST /api/workspace/git/commit with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/workspace/git/commit", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_workspace_git_discard_53(app_server) -> None:
     """Contract: POST /api/workspace/git/discard with empty body is rejected
     or safely handled."""
     resp = _req(app_server, "POST", "/api/workspace/git/discard", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_git_commit_diff_54(app_server) -> None:
-    """Contract: GET /api/workspace/git/commit-diff responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/git/commit-diff")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_workspace_git_revert_55(app_server) -> None:
-    """Contract: POST /api/workspace/git/revert with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/workspace/git/revert", json={})
     assert resp.status_code in (
         200,
         400,
@@ -1254,30 +866,6 @@ def test_get_api_workspace_checkpoints_status_57(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_patch_api_workspace_checkpoints_auto_58(app_server) -> None:
-    """Contract: PATCH /api/workspace/checkpoints/auto with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/workspace/checkpoints/auto",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1335,30 +923,6 @@ def test_post_api_workspace_checkpoints_restore_preview_61(app_server) -> None:
         app_server,
         "POST",
         "/api/workspace/checkpoints/restore/preview",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_workspace_checkpoints_restore_62(app_server) -> None:
-    """Contract: POST /api/workspace/checkpoints/restore with empty body is
-    rejected or safely
-    handled."""
-    resp = _req(
-        app_server,
-        "POST",
-        "/api/workspace/checkpoints/restore",
         json={},
     )
     assert resp.status_code in (
@@ -1439,64 +1003,6 @@ def test_get_api_workspace_checkpoints_gc_settings_65(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_patch_api_workspace_checkpoints_gc_settings_66(app_server) -> None:
-    """Contract: PATCH /api/workspace/checkpoints/gc/settings with empty body
-    is rejected or
-    safely handled."""
-    resp = _req(
-        app_server,
-        "PATCH",
-        "/api/workspace/checkpoints/gc/settings",
-        json={},
-    )
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_delete_api_workspace_checkpoints_67(app_server) -> None:
-    """Contract: DELETE /api/workspace/checkpoints with unknown id is rejected
-    or no-op."""
-    resp = _req(app_server, "DELETE", "/api/workspace/checkpoints")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_backups_stream_68(app_server) -> None:
-    """Contract: POST /api/backups/stream with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/backups/stream", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_backups_69(app_server) -> None:
     """Contract: GET /api/backups responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/backups")
@@ -1513,24 +1019,6 @@ def test_get_api_backups_69(app_server) -> None:
             resp.json()
         except Exception:
             pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_post_api_backups_delete_70(app_server) -> None:
-    """Contract: POST /api/backups/delete with empty body is rejected or
-    safely handled."""
-    resp = _req(app_server, "POST", "/api/backups/delete", json={})
-    assert resp.status_code in (
-        200,
-        400,
-        403,
-        404,
-        409,
-        422,
-        500,
-        503,
-    ), app_server.logs_tail()
 
 
 @pytest.mark.integration
@@ -1606,3 +1094,219 @@ def test_get_api_backups_backup_id_export_74(app_server) -> None:
         415,
         422,
     ), app_server.logs_tail()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, status, reason",
+    [
+        ("GET", "workspace/files/integ-unknown-xyz", None, 404, ".md"),
+        (
+            "GET",
+            "workspace/memory/integ-unknown-xyz",
+            None,
+            404,
+            "integ-unknown-xyz",
+        ),
+        (
+            "PUT",
+            "workspace/transcription-provider-type",
+            {},
+            400,
+            "Invalid transcription_provider_type ''",
+        ),
+    ],
+)
+def test_workspace_domain_error(
+    app_server,
+    method,
+    path,
+    body,
+    status,
+    reason,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == status, response.text
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert reason.casefold() in detail.casefold()
+
+
+@pytest.mark.parametrize(
+    "method, path, body, location, error_type",
+    [
+        (
+            "PUT",
+            "workspace/files/integ-unknown-xyz",
+            {},
+            ("body", "content"),
+            "missing",
+        ),
+        ("GET", "workspace/file-metadata", None, ("query", "path"), "missing"),
+        (
+            "PUT",
+            "workspace/memory/integ-unknown-xyz",
+            {},
+            ("body", "content"),
+            "missing",
+        ),
+        ("POST", "workspace/transcribe", {}, ("body", "file"), "missing"),
+        ("PUT", "workspace/system-prompt-files", {}, ("body",), "list_type"),
+        (
+            "POST",
+            "workspace/project-directory/create",
+            {},
+            ("body", "name"),
+            "missing",
+        ),
+        (
+            "POST",
+            "workspace/project-directory/browse-dirs/create",
+            {},
+            ("body", "parent"),
+            "missing",
+        ),
+        ("POST", "workspace/git/checkout", {}, ("body", "branch"), "missing"),
+        ("POST", "workspace/git/commit", {}, ("body", "message"), "missing"),
+        (
+            "GET",
+            "workspace/git/commit-diff",
+            None,
+            ("query", "commit_hash"),
+            "missing",
+        ),
+        (
+            "POST",
+            "workspace/git/revert",
+            {},
+            ("body", "commit_hash"),
+            "missing",
+        ),
+        (
+            "PATCH",
+            "workspace/checkpoints/auto",
+            {},
+            ("body", "enabled"),
+            "missing",
+        ),
+        (
+            "POST",
+            "workspace/checkpoints/restore",
+            {},
+            ("body", "commit"),
+            "missing",
+        ),
+        (
+            "PATCH",
+            "workspace/checkpoints/gc/settings",
+            {},
+            ("body", "gc_keep_count"),
+            "missing",
+        ),
+        ("POST", "backups/stream", {}, ("body", "name"), "missing"),
+        ("POST", "backups/delete", {}, ("body", "ids"), "missing"),
+    ],
+)
+def test_workspace_invalid_request(
+    app_server,
+    method,
+    path,
+    body,
+    location,
+    error_type,
+):
+    response = app_server.api_request(
+        method,
+        f"/api/{path}",
+        json=body,
+        timeout=_T,
+    )
+    assert response.status_code == 422, response.text
+    errors = response.json()["detail"]
+    assert (location, error_type) in {
+        (tuple(error["loc"]), error["type"]) for error in errors
+    }
+
+
+def test_watch_acknowledges_connection_over_sse(app_server):
+    with app_server.client.stream(
+        "GET",
+        f"{app_server.base_url}/api/workspace/watch",
+        timeout=_T,
+    ) as stream:
+        assert stream.status_code == 200
+        assert (
+            stream.headers["content-type"].split(";")[0] == "text/event-stream"
+        )
+        frame = next(
+            line for line in stream.iter_lines() if line.startswith("data:")
+        )
+        assert json.loads(frame.removeprefix("data:"))["type"] == "connected"
+
+
+def test_embedding_without_credentials_reports_a_failed_probe(app_server):
+    response = app_server.api_request(
+        "POST",
+        "/api/workspace/embedding/test",
+        json={},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["success"] is False
+    assert "required" in result["message"].lower()
+    assert result["actual_dimensions"] is None
+
+
+def test_reset_project_directory_restores_workspace_default(
+    app_server,
+    tmp_path,
+):
+    path = "/api/workspace/project-directory"
+    updated = app_server.api_request("PUT", path, json={"path": str(tmp_path)})
+    assert updated.status_code == 200
+    assert updated.json()["is_workspace_default"] is False
+    reset = app_server.api_request("PUT", path, json={})
+    assert reset.status_code == 200
+    current = app_server.api_request("GET", path)
+    assert current.status_code == 200
+    project = current.json()
+    assert project["is_workspace_default"] is True
+    assert project["path"] == project["workspace_dir"]
+
+
+def test_new_project_is_listed_with_its_active_path(app_server):
+    path = "/api/workspace/project-directory"
+    created = app_server.api_request(
+        "POST",
+        path + "/create",
+        json={"name": "contract-project"},
+    )
+    assert created.status_code == 200
+    listing = app_server.api_request("GET", path + "/list")
+    assert listing.status_code == 200
+    project = next(
+        item for item in listing.json() if item["name"] == "contract-project"
+    )
+    assert project["path"] == created.json()["path"]
+    assert project["is_active"] is True
+
+
+def test_checkpoint_reset_clears_auto_setting(app_server):
+    path = "/api/workspace/checkpoints"
+    enabled = app_server.api_request(
+        "PATCH",
+        path + "/auto",
+        json={"enabled": True},
+    )
+    assert enabled.status_code == 200
+    assert enabled.json()["auto_enabled"] is True
+    reset = app_server.api_request("DELETE", path)
+    assert reset.status_code == 200
+    assert reset.json()["reset"] is True
+    state = app_server.api_request("GET", path + "/status")
+    assert state.status_code == 200
+    assert state.json()["auto_enabled"] is False

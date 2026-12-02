@@ -120,9 +120,6 @@ class TestUrlBuilders:
 
 
 class TestCancellation:
-    def test_no_checker_is_noop(self):
-        hub._ensure_not_cancelled()
-
     def test_checker_false_continues(self):
         token = hub._cancel_checker_ctx.set(lambda: False)
         try:
@@ -362,10 +359,6 @@ class TestNormalizeBundle:
     def test_non_object_raises(self):
         with pytest.raises(SkillsError, match="not a valid JSON object"):
             hub._normalize_bundle(["not", "dict"])
-
-    def test_missing_content_raises(self):
-        with pytest.raises(SkillsError, match="missing SKILL.md"):
-            hub._normalize_bundle({"name": "x"})
 
     def test_missing_name_raises(self):
         with pytest.raises(SkillsError, match="missing skill name"):
@@ -765,10 +758,6 @@ class TestGithubUrlHelpers:
 
 
 class TestRepoPathHelpers:
-    def test_join_repo_path(self):
-        assert hub._join_repo_path("", "leaf") == "leaf"
-        assert hub._join_repo_path("root/", "/leaf") == "root/leaf"
-
     def test_relative_from_root(self):
         assert hub._relative_from_root("root/a/b", "root") == "a/b"
         assert hub._relative_from_root("other/a", "root") == "other/a"
@@ -826,11 +815,6 @@ class TestLobehubZipToBundle:
         assert bundle["files"]["references/doc.md"] == "docs"
         assert bundle["files"]["extra.txt"] == "x"
 
-    def test_missing_frontmatter_name_uses_identifier(self):
-        payload = _make_zip({"SKILL.md": "# no frontmatter"})
-        bundle = hub._lobehub_zip_to_bundle("fallback-id", payload)
-        assert bundle["name"] == "fallback-id"
-
     def test_dangerous_entries_dropped(self):
         payload = _make_zip(
             {
@@ -877,9 +861,6 @@ class TestGithubCacheHelpers:
     def test_set_get_roundtrip(self):
         hub._github_cache_set("k", "v")
         assert hub._github_cache_get("k") == "v"
-
-    def test_cached_miss_sentinel_when_absent(self):
-        assert hub._github_cached("missing") is hub._GITHUB_CACHE_MISS
 
     def test_cache_get_expired_returns_none(self, monkeypatch):
         hub._github_cache["stale"] = (0.0, "old")

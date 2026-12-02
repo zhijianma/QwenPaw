@@ -5,15 +5,14 @@
 
 Test structure mirrors test_windows_sandbox.py:
     1. Factory routing (create_sandbox dispatches correctly)
-    2. Shell command-line building
-    3. Config fingerprint computation
-    4. Random capability SID generation
-    5. Environment block construction
-    6. User provisioning helpers
-    7. WFP network filtering
-    8. ACL application logic
-    9. Sandbox metadata and instance management
-    10. WindowsElevatedSandbox.execute() — success / violation / timeout
+    2. User provisioning helpers
+    3. WFP network filtering
+    4. ACL application logic
+    5. Sandbox metadata and instance management
+    6. WindowsElevatedSandbox.execute() — success / violation / timeout
+
+Shared command-line, fingerprint, SID and environment helpers are covered
+in test_windows_unelevated_sandbox.py.
 """
 
 import asyncio
@@ -71,10 +70,6 @@ from qwenpaw.sandbox import MountSpec, SandboxConfig, SandboxMode
 from qwenpaw.sandbox.windows_elevated_sandbox import (
     WindowsElevatedSandbox,
     _AclEntry,
-    _build_shell_command_line,
-    _compute_config_fingerprint,
-    _make_env_block,
-    _make_random_cap_sid_string,
     _random_password,
     _remaining_budget,
     _remove_acl_with_verify_sync_local,
@@ -130,235 +125,6 @@ class TestFactoryRouting:
         sandbox = create_sandbox(config)
         assert isinstance(sandbox, WindowsAppContainerSandbox)
         assert not isinstance(sandbox, WindowsElevatedSandbox)
-
-
-# ============================================================================
-# Shell command-line building
-# ============================================================================
-
-
-class TestShellCommandLineBuilding:
-    """Test _build_shell_command_line for various shell executables."""
-
-    def test_default_cmd_exe(self):
-        """No shell_executable → uses cmd.exe /c."""
-        result = _build_shell_command_line("echo hello", None)
-        assert result == 'cmd.exe /c "echo hello"'
-
-    def test_explicit_cmd_exe(self):
-        """Explicit cmd.exe path → uses /c flag."""
-        result = _build_shell_command_line("dir", "cmd.exe")
-        assert result == 'cmd.exe /c "dir"'
-
-    def test_powershell_exe(self):
-        """powershell.exe → uses PowerShell flags."""
-        result = _build_shell_command_line("Get-Date", "powershell.exe")
-        assert "-NoProfile" in result
-        assert "-NonInteractive" in result
-        assert "-ExecutionPolicy Bypass" in result
-        assert '-Command "Get-Date"' in result
-
-    def test_pwsh_exe(self):
-        """pwsh.exe is recognized as PowerShell."""
-        result = _build_shell_command_line("ls", "pwsh.exe")
-        assert "-NoProfile" in result
-        assert '-Command "ls"' in result
-
-    def test_custom_shell(self):
-        """Non-standard shell → uses -c flag (POSIX-style)."""
-        result = _build_shell_command_line("ls -la", "/usr/bin/bash")
-        assert result == '/usr/bin/bash -c "ls -la"'
-
-    def test_quotes_escaped_in_powershell(self):
-        """Quotes in command are escaped for PowerShell."""
-        result = _build_shell_command_line(
-            'Write-Output "hi"',
-            "powershell.exe",
-        )
-        assert '\\"hi\\"' in result
-
-    def test_powershell_names_recognized(self):
-        """_WC.POWERSHELL_NAMES includes all PowerShell variants."""
-        assert "powershell.exe" in _WC.POWERSHELL_NAMES
-        assert "powershell" in _WC.POWERSHELL_NAMES
-        assert "pwsh.exe" in _WC.POWERSHELL_NAMES
-        assert "pwsh" in _WC.POWERSHELL_NAMES
-        assert "cmd.exe" not in _WC.POWERSHELL_NAMES
-
-    def test_cmd_names_recognized(self):
-        """_WC.CMD_NAMES includes cmd variants."""
-        assert "cmd.exe" in _WC.CMD_NAMES
-        assert "cmd" in _WC.CMD_NAMES
-        assert "powershell.exe" not in _WC.CMD_NAMES
-
-
-# ============================================================================
-# Config fingerprint computation
-# ============================================================================
-
-
-class TestConfigFingerprint:
-    """Test _compute_config_fingerprint determinism and sensitivity."""
-
-    def test_deterministic(self):
-        """Same config → same fingerprint."""
-        config = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            deny_paths=["~/.ssh"],
-        )
-        fp1 = _compute_config_fingerprint(config)
-        fp2 = _compute_config_fingerprint(config)
-        assert fp1 == fp2
-
-    def test_different_workspace_differs(self):
-        """Different workspace_dir → different fingerprint."""
-        config1 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project1",
-            allow_read_all=True,
-        )
-        config2 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project2",
-            allow_read_all=True,
-        )
-        fp1 = _compute_config_fingerprint(config1)
-        fp2 = _compute_config_fingerprint(config2)
-        assert fp1 != fp2
-
-    def test_different_mounts_differs(self):
-        """Different mounts → different fingerprint."""
-        config1 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            mounts=[MountSpec(path=r"C:\data", writable=True)],
-        )
-        config2 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            mounts=[MountSpec(path=r"C:\data", writable=False)],
-        )
-        fp1 = _compute_config_fingerprint(config1)
-        fp2 = _compute_config_fingerprint(config2)
-        assert fp1 != fp2
-
-    def test_different_deny_paths_differs(self):
-        """Different deny_paths → different fingerprint."""
-        config1 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            deny_paths=["~/.ssh"],
-        )
-        config2 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            deny_paths=["~/.gpg"],
-        )
-        fp1 = _compute_config_fingerprint(config1)
-        fp2 = _compute_config_fingerprint(config2)
-        assert fp1 != fp2
-
-    def test_different_network_differs(self):
-        """Different network_allow → different fingerprint."""
-        config1 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            network_allow=["*"],
-        )
-        config2 = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-            network_allow=[],
-        )
-        fp1 = _compute_config_fingerprint(config1)
-        fp2 = _compute_config_fingerprint(config2)
-        assert fp1 != fp2
-
-    def test_fingerprint_is_hex_string(self):
-        """Fingerprint is a valid hex string."""
-        config = SandboxConfig(
-            mode=SandboxMode.WINDOWS,
-            workspace_dir=r"C:\project",
-            allow_read_all=True,
-        )
-        fp = _compute_config_fingerprint(config)
-        # Truncated sha256 hex string (16 chars, matching AppContainer backend)
-        assert len(fp) == 16
-        assert all(c in "0123456789abcdef" for c in fp)
-
-
-# ============================================================================
-# Random capability SID generation
-# ============================================================================
-
-
-class TestRandomCapSid:
-    """Test _make_random_cap_sid_string format and uniqueness."""
-
-    def test_format(self):
-        """SID matches S-1-5-21-{a}-{b}-{c}-{d} pattern."""
-        sid = _make_random_cap_sid_string()
-        parts = sid.split("-")
-        assert parts[0] == "S"
-        assert parts[1] == "1"
-        assert parts[2] == "5"
-        assert parts[3] == "21"
-        assert len(parts) == 8
-        # Each sub-authority should be a valid integer
-        for p in parts[4:]:
-            int(p)
-
-    def test_uniqueness(self):
-        """Two calls produce different SIDs (with overwhelming probability)."""
-        sid1 = _make_random_cap_sid_string()
-        sid2 = _make_random_cap_sid_string()
-        assert sid1 != sid2
-
-
-# ============================================================================
-# Environment block construction
-# ============================================================================
-
-
-class TestEnvBlock:
-    """Test _make_env_block sorts entries and terminates correctly."""
-
-    def _get_full_block(self, block):
-        """Get the full environment block content including embedded nulls."""
-        return ctypes.wstring_at(ctypes.addressof(block), len(block))
-
-    def test_sorted_output(self):
-        """Environment block entries are sorted case-insensitively."""
-        env = {"ZOO": "val3", "apple": "val1", "Banana": "val2"}
-        block = _make_env_block(env)
-        block_str = self._get_full_block(block)
-        # Sorted case-insensitively: apple, Banana, ZOO
-        assert block_str.index("apple=val1") < block_str.index("Banana=val2")
-        assert block_str.index("Banana=val2") < block_str.index("ZOO=val3")
-
-    def test_double_null_terminated(self):
-        """Environment block ends with double null."""
-        env = {"A": "1"}
-        block = _make_env_block(env)
-        block_str = self._get_full_block(block)
-        # Should contain "A=1" followed by double null
-        assert "A=1" in block_str
-        assert block_str.endswith("\x00\x00")
-
-    def test_empty_env(self):
-        """Empty env dict → just the double null terminator."""
-        env = {}
-        block = _make_env_block(env)
-        # First character accessible via .value is empty (first null)
-        assert block.value == ""
 
 
 # ============================================================================
