@@ -710,3 +710,24 @@ def test_candidate_policy_requires_explicit_diagnostic_mode(
     path.write_text(json.dumps(policy_document))
     with pytest.raises(ValueError, match="native line"):
         runner.load_policy(path, tmp_path)
+
+
+def test_resource_evidence_includes_owned_child_process(runner, tmp_path):
+    segment = runner.Segment(
+        [
+            sys.executable,
+            "-c",
+            "import time; data = bytearray(32 * 1024 * 1024); "
+            "time.sleep(1)",
+        ],
+        {},
+        "memory-sample",
+    )
+    assert runner.run_segments([segment], tmp_path) == 0
+    result = json.loads((tmp_path / "summary.json").read_text())
+    usage = result["segment_results"][0]["resources"]
+    assert usage["samples"] >= 2
+    assert usage["peak_process_count"] >= 2
+    assert usage["peak_tree_rss_bytes"] >= 32 * 1024 * 1024
+    assert usage["min_available_memory_bytes"] > 0
+    assert 0 <= usage["peak_system_cpu_percent"] <= 100

@@ -2,6 +2,7 @@
 """Execute CI test segments within one matrix's wall-time budget."""
 
 import argparse
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import time
+import threading
 
 from coverage import Coverage, CoverageData
 import psutil
@@ -566,6 +568,65 @@ def finish_timer(artifact_dir, test_outcome, budget_seconds=1200.0):
     return 0 if passed and within_budget else 1
 
 
+@contextmanager
+def resource_samples():
+    """Sample owned RSS and host pressure; short-lived peaks may be missed."""
+    usage = {
+        "sample_interval_seconds": 0.5,
+        "samples": 0,
+        "logical_cpus": psutil.cpu_count(),
+        "total_memory_bytes": psutil.virtual_memory().total,
+        "peak_tree_rss_bytes": 0,
+        "peak_process_count": 0,
+        "min_available_memory_bytes": psutil.virtual_memory().available,
+        "peak_system_cpu_percent": 0.0,
+        "sampling_errors": 0,
+    }
+    stopped = threading.Event()
+    owner = psutil.Process()
+
+    def sample():
+        psutil.cpu_percent()
+        while True:
+            try:
+                processes = [owner, *owner.children(recursive=True)]
+                rss = 0
+                for process in processes:
+                    try:
+                        rss += process.memory_info().rss
+                    except (psutil.NoSuchProcess, psutil.AccessDenied):
+                        continue
+                usage["peak_tree_rss_bytes"] = max(
+                    usage["peak_tree_rss_bytes"],
+                    rss,
+                )
+                usage["peak_process_count"] = max(
+                    usage["peak_process_count"],
+                    len(processes),
+                )
+                usage["min_available_memory_bytes"] = min(
+                    usage["min_available_memory_bytes"],
+                    psutil.virtual_memory().available,
+                )
+                usage["peak_system_cpu_percent"] = max(
+                    usage["peak_system_cpu_percent"],
+                    psutil.cpu_percent(),
+                )
+                usage["samples"] += 1
+            except (psutil.Error, OSError):
+                usage["sampling_errors"] += 1
+            if stopped.wait(usage["sample_interval_seconds"]):
+                break
+
+    monitor = threading.Thread(target=sample, daemon=True)
+    monitor.start()
+    try:
+        yield usage
+    finally:
+        stopped.set()
+        monitor.join()
+
+
 def run_segments(
     segments: list[Segment],
     artifact_dir: Path,
@@ -600,7 +661,7 @@ def run_segments(
         with (artifact_dir / f"{segment.name}.log").open(
             "w",
             encoding="utf-8",
-        ) as log:
+        ) as log, resource_samples() as usage:
             try:
                 completed = subprocess.run(
                     segment.argv,
@@ -634,6 +695,7 @@ def run_segments(
                 "argv": segment.argv,
                 "returncode": returncode,
                 "wall_seconds": time.perf_counter() - segment_start,
+                "resources": usage,
             },
         )
         if returncode == 130:
