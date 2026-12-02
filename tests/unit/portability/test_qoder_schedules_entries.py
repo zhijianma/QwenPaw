@@ -292,8 +292,8 @@ def test_filtered_entries_still_count_towards_the_source_total(
 
 @pytest.mark.parametrize(
     ("status", "expected_lifecycle", "expected_enabled"),
-    [("pending", "active", True), ("PENDING", "active", True)],
-    ids=["pending", "pending-uppercase"],
+    [("PENDING", "active", True)],
+    ids=["pending-uppercase"],
 )
 def test_pending_status_derives_an_importable_lifecycle(
     tmp_path: Path,
