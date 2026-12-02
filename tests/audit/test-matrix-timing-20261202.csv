@@ -18,7 +18,7 @@
 46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,unit,ubuntu-latest,3.11.18,nightly,selected,2641.443,1800,success,failure,False,ctrace,1,tmp/test-selected-original-workers/test-performance-unit-ubuntu-latest-py3.11/summary.json
 46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,unit,ubuntu-latest,3.13.18,nightly,selected,4200.87,1800,success,failure,False,ctrace,1,tmp/test-selected-original-workers/test-performance-unit-ubuntu-latest-py3.13/summary.json
 46806739945,939b0fc696dc6d2bf6a958735a1b13ec515a6ba7,unit,windows-latest,3.11,nightly,reference,,,cancelled_without_summary,,,,,No complete summary; final actual duration unknown
-46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,unit,windows-latest,3.11,nightly,selected,,,in_progress,,,,,No complete summary; final actual duration unknown
+46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,unit,windows-latest,3.11.9,nightly,selected,6053.448,1800,failure,failure,False,ctrace,1,tmp/test-selected-original-workers/test-performance-unit-windows-latest-py3.11/summary.json
 46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,frontend,ubuntu-latest,,nightly,selected,,,not_executed,,,,,Selected diagnostic excludes frontend/E2E; not acceptance
 46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,e2e-p0,ubuntu-latest,,nightly,selected,,,not_executed,,,,,Selected diagnostic excludes frontend/E2E; not acceptance
 46824014249,b32214911844c63ac01045ed3f18f6075c8fb60d,e2e-p1,ubuntu-latest,,nightly,selected,,,not_executed,,,,,Selected diagnostic excludes frontend/E2E; not acceptance

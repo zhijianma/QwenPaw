@@ -10,9 +10,9 @@ Diagnostic runs do not qualify as final acceptance.
 ## Checklist
 
 - [x] Full static initial scoring, with deeper semantic review of candidates.
-- [x] Latest collection reconciled: 20,553 active Unit/Integration nodes.
-- [x] 20,559 historical score rows retain two removals and four superseded parameter forms.
-- [x] 125,924 historical JUnit records linked without invented missing times.
+- [x] Latest collection reconciled after batch 2: 20,497 active Unit/Integration nodes.
+- [x] 20,559 historical score rows retain 58 removals and four superseded parameter forms.
+- [x] 144,637 historical JUnit records linked without invented missing times.
 - [x] Pure duplicate removal preserves nominated successor assertions.
 - [x] Coverage producer identity and app-process flush regressions verified.
 - [x] Initial scoring pushed at `5003a7806`; reviewed fixes continue in later commits.
@@ -33,7 +33,7 @@ from complete summary.json files, including collection and verification.
 | Unit Ubuntu Python 3.11 | 44:01.443 | 30:00 | Over budget |
 | Unit Ubuntu Python 3.13 | 70:00.870 | 30:00 | Over budget |
 | Unit macOS Python 3.11 | 59:04.298 | 30:00 | Over budget |
-| Unit Windows Python 3.11 | In progress; final duration unknown | 30:00 | Not accepted |
+| Unit Windows Python 3.11 | 100:53.448 | 30:00 | Functional failure and over budget |
 | Integration Ubuntu Python 3.11 | 19:07.590 | 30:00 | Within diagnostic budget |
 | Integration Ubuntu Python 3.13 | 26:11.539 | 30:00 | Within diagnostic budget |
 | Integration macOS Python 3.11 | 18:02.865 | 20:00 | Within diagnostic budget |
@@ -90,3 +90,20 @@ The final collection has 20,553 active nodes. 119 active nodes lack matched
 historical JUnit timing; missing is not reported as zero. The additional
 portability route fixture reduction retains all seven nodes and measured
 10.65 to 9.16 seconds locally; it does not establish a matrix-level saving.
+
+## Second slimming batch
+
+After the 20,553-node initial inventory, 56 proven duplicate nodes were removed:
+25 portability parameters, 10 skill registry/store cases, 20 weak HTTP probes,
+and one redundant plain-JSON fetch test. Exact retained owners and migrated
+assertions are recorded in test-reduction-batch2-20261202.json and its Markdown
+audit. No skip, worker, timeout, product or coverage-threshold change.
+
+Windows selected diagnostic completed: 6053.448 seconds actual execution, three
+failures in segment-1 (SDK lifecycle signal file PermissionError and two matrix
+runner regressions involving generated test collection/worker ownership).
+Complete artifacts are now available; this is a failed diagnostic, never a
+passed native reference or acceptance run. Failure analysis is tracked
+separately from duplicate pruning so failures are not deleted as optimization.
+
+After batch 2, the final active inventory is 20,497; 118 active nodes have no matched historical timing. All 56 new removals have reviewed scores and active successor identities.

@@ -1,0 +1,1709 @@
+{
+  "schema": "qwenpaw-test-reduction-batch2.v1",
+  "source_sha": "4bdfe6513e30f9821957f922facc0eed4fd8093e",
+  "scope": "Unit/Integration; 56 exact removals, no added collected nodes",
+  "counts": {
+    "portability": 25,
+    "skill-system": 10,
+    "http-contract": 20,
+    "catalog": 1
+  },
+  "validation": {
+    "portability": "345pass2.34s→320pass0.75s；25负向均失败",
+    "skill-system": "256pass1.08s→246pass1.37s；9owner+EN第二断言负向有效",
+    "http-contract": "233pass111.31s→213pass100.50s；19真实p1 keeper全部通过",
+    "catalog": "93pass0.34s→92pass0.40s；错误decoded-object负向使唯一owner失败；无已测提速",
+    "warning": "本地短跑差异不是稳定收益；所有CI节约均未测。"
+  },
+  "entries": [
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[09:05-expected0]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_exact_frequencies_map_to_cron[daily-0905]",
+      "batch": "portability",
+      "input": "('09:05', (9, 5))",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[00:00-expected2]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_exact_frequencies_map_to_cron[daily-midnight]",
+      "batch": "portability",
+      "input": "('00:00', (0, 0))",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[23:59-expected3]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_exact_frequencies_map_to_cron[daily-late]",
+      "batch": "portability",
+      "input": "('23:59', (23, 59))",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[9:05-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[single-digit-hour]",
+      "batch": "portability",
+      "input": "('9:05', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[09:60-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[minute-60]",
+      "batch": "portability",
+      "input": "('09:60', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[09:05:00-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[with-seconds]",
+      "batch": "portability",
+      "input": "('09:05:00', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[empty]",
+      "batch": "portability",
+      "input": "('', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[xxxxxxxxxxxxxxxxx-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[too-long]",
+      "batch": "portability",
+      "input": "('xxxxxxxxxxxxxxxxx', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_wall_clock_parsing[None-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_daily_time_is_rejected[missing]",
+      "batch": "portability",
+      "input": "(None, None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "70",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:并发(lock); A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value0-expected0]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_exact_frequencies_map_to_cron[weekly-dedup-sorted]",
+      "batch": "portability",
+      "input": "([3, 1, 1], [1, 3])",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value5-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-7]",
+      "batch": "portability",
+      "input": "([7], None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value6-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-negative]",
+      "batch": "portability",
+      "input": "([-1], None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value7-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-empty]",
+      "batch": "portability",
+      "input": "([], None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[mon-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-string]",
+      "batch": "portability",
+      "input": "('mon', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[None-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-missing]",
+      "batch": "portability",
+      "input": "(None, None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value11-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-non-int]",
+      "batch": "portability",
+      "input": "([1, 'a'], None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_weekday_normalization[value12-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_invalid_weekly_parts_are_rejected[weekday-fractional]",
+      "batch": "portability",
+      "input": "([1.5], None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_timezone_loading_rejects_unknown_zones[   ]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_timezone_loading_rejects_whitespace_before_lookup",
+      "batch": "portability",
+      "input": "'   '",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[2026-08-20T00:00:00Z-2026-08-20T00:00:00+00:00]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_frequency_none_maps_to_a_single_run_at",
+      "batch": "portability",
+      "input": "('2026-08-20T00:00:00Z', '2026-08-20T00:00:00+00:00')",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[2026-08-20T00:00:00-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_bad_start_at_is_rejected[naive]",
+      "batch": "portability",
+      "input": "('2026-08-20T00:00:00', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[nope-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_bad_start_at_is_rejected[unparsable]",
+      "batch": "portability",
+      "input": "('nope', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_bad_start_at_is_rejected[blank]",
+      "batch": "portability",
+      "input": "('', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[None-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_bad_start_at_is_rejected[missing]",
+      "batch": "portability",
+      "input": "(None, None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_aware_datetime_parsing[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-None]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_mapping.py::test_bad_start_at_is_rejected[too-long]",
+      "batch": "portability",
+      "input": "('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', None)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/portability/test_qoder_schedules_entries.py::test_pending_status_derives_an_importable_lifecycle[pending]",
+      "successor_nodeid": "tests/unit/portability/test_qoder_schedules_entries.py::test_pending_status_honours_the_enabled_flag[True]",
+      "batch": "portability",
+      "input": "('pending', 'active', True)",
+      "equivalence": "同一未修改输入经真实mapper调用同一helper；保留节点精确断言cron/ISO/无效原因/生命周期，25项逐输入负向验证均失败。",
+      "evidence": "tmp/test-plan-execution/batch2-portability.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:2, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "导入调度辅助路径20/错误cron或生命周期导致调度失效20；原精确返回10；同输入负向验证5；等价owner使独有贡献0",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestNormalizeBuiltinSkillLanguage::test_known_languages[zh-zh]",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_builtin_import.py::TestNormalizeBuiltinSkillLanguage::test_known_language",
+      "batch": "skill-system",
+      "equivalence": "Exact actual `_normalize_builtin_skill_language(\"zh\") == \"zh\"`; pure helper, no fixtures or global state.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 45
+      },
+      "reviewed_rationale": "语言/名字解析辅助路径20/局部规范化失效10；精确返回10；逐返回负向验证5；相同输入由现有owner完整承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestNormalizeBuiltinSkillLanguage::test_known_languages[EN-en]",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_builtin_import.py::TestNormalizeBuiltinSkillLanguage::test_known_language",
+      "batch": "skill-system",
+      "equivalence": "Exact actual `_normalize_builtin_skill_language(\"EN\") == \"en\"`; same pure boundary. Other en/whitespace cases remain.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 45
+      },
+      "reviewed_rationale": "语言/名字解析辅助路径20/局部规范化失效10；精确返回10；逐返回负向验证5；相同输入由现有owner完整承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestBuiltinLanguagePreference::test_reads_settings_explicit",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_builtin_language_preference.py::test_language_preference_from_settings[settings0-zh]",
+      "batch": "skill-system",
+      "equivalence": "Same settings.json UTF-8 JSON `{\"builtin_skill_language\":\"zh\"}`, fresh empty builtin cache, WORKING_DIR=tmp_path, actual file read and exact zh assertion. Owner traces issue #3688.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "技能配置读取主链路30/语言显示局部降级10；精确返回10；实际读取后错误结果负向验证5；同fixture或等价空cache+文件输入",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestBuiltinLanguagePreference::test_reads_ui_language_zh",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_builtin_language_preference.py::test_language_preference_from_settings[settings3-zh]",
+      "batch": "skill-system",
+      "equivalence": "Same `{\"language\":\"zh-CN\"}` file, fresh cache, exact zh result.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "技能配置读取主链路30/语言显示局部降级10；精确返回10；实际读取后错误结果负向验证5；同fixture或等价空cache+文件输入",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestBuiltinLanguagePreference::test_reads_ui_language_default_en",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_builtin_language_preference.py::test_language_preference_from_settings[settings4-en]",
+      "batch": "skill-system",
+      "equivalence": "Same `{\"language\":\"en-US\"}` file, fresh cache, exact en result.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "技能配置读取主链路30/语言显示局部降级10；精确返回10；实际读取后错误结果负向验证5；同fixture或等价空cache+文件输入",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestBuiltinLanguagePreference::test_missing_settings_defaults_en",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestBuiltinLanguagePreference::test_cached_value_reused",
+      "batch": "skill-system",
+      "equivalence": "Exact clean_caches/fake_working_dir fixtures and initial missing-file `get...() == \"en\"`; retained test additionally changes file and checks cache behavior.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 55
+      },
+      "reviewed_rationale": "技能配置读取主链路30/语言显示局部降级10；精确返回10；实际读取后错误结果负向验证5；同fixture或等价空cache+文件输入",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestSkillEnvKeyLifecycle::test_acquire_sets_env",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestSkillEnvKeyLifecycle::test_conflicting_value_rejected",
+      "batch": "skill-system",
+      "equivalence": "Identical clean_caches, KEY and first acquire(v1) True. Move original immediate `os.environ[KEY] == \"v1\"` assertion before conflicting acquire; retain post-conflict unchanged-value assertion. Actual environment mutation and lock accounting remain exercised.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:2, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 15,
+        "回归_5": 5,
+        "总分_100": 80
+      },
+      "reviewed_rationale": "技能运行配置主链路30/环境值隔离与冲突边界30；返回及env后状态15；错误env负向验证5；原断言迁入owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_builtin_import.py::TestCanonicalNames::test_parse_identity",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestParseBuiltinSkillIdentity::test_parses_en_variant",
+      "batch": "skill-system",
+      "equivalence": "Exact browser-en input/None/name/language assertions; owner additionally checks source_name. Pure real parser; no mocks/fixtures.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:3, eq:2, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 45
+      },
+      "reviewed_rationale": "语言/名字解析辅助路径20/局部规范化失效10；精确返回10；逐返回负向验证5；相同输入由现有owner完整承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_registry_builtin_import.py::TestCanonicalNames::test_canonical_no_registry",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_registry_helpers.py::TestCanonicalBuiltinSkillName::test_variant_canonicalised",
+      "batch": "skill-system",
+      "equivalence": "Exact `_canonical_builtin_skill_name(\"browser-en\") == \"browser\"`, no registry input; identical pure function.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 10,
+        "回归_5": 5,
+        "总分_100": 45
+      },
+      "reviewed_rationale": "语言/名字解析辅助路径20/局部规范化失效10；精确返回10；逐返回负向验证5；相同输入由现有owner完整承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/agents/skill_system/test_store_gap_paths.py::TestValidateRenderImport::test_import_copies_valid_skill",
+      "successor_nodeid": "tests/unit/agents/skill_system/test_store_gap_paths.py::TestImportSkillDirPathSanitization::test_import_stage_dir_uses_a_fixed_prefix",
+      "batch": "skill-system",
+      "equivalence": "Same real src/demo/SKILL.md content, empty target root and import demo call. Owner spy delegates to real shutil.copytree and observes staging destination. Move original final target SKILL.md existence assertion into owner, preserve actual copy, rename, filesystem and cleanup boundary.",
+      "evidence": "tmp/test-plan-execution/batch2-skill-system.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:2, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 15,
+        "回归_5": 5,
+        "总分_100": 80
+      },
+      "reviewed_rationale": "技能导入主链路30/真实文件落盘数据完整性30；返回及文件后状态15；删除目标文件负向验证5；原断言迁入owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_auth_status_40",
+      "successor_nodeid": "tests/integration/test_console_metadata.py::test_api_auth_status_disabled_contract",
+      "batch": "http-contract",
+      "request": "GET /api/auth/status",
+      "keeper_assertion": "200; enabled=false, has_users boolean",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:安全/权限(auth); A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 60
+      },
+      "reviewed_rationale": "认证或恢复/备份主链路30/安全与数据恢复影响30；原吞JSON错误及timeout转成功使断言0；保留真实HTTP强owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_token_usage_48",
+      "successor_nodeid": "tests/integration/test_console_metadata.py::test_api_token_usage_summary_and_details_contract",
+      "batch": "http-contract",
+      "request": "GET /api/token-usage",
+      "keeper_assertion": "200; numeric counters and JSON details schema",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:安全/权限(token); A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_token_usage_details_49",
+      "successor_nodeid": "tests/integration/test_console_metadata.py::test_api_token_usage_summary_and_details_contract",
+      "batch": "http-contract",
+      "request": "GET /api/token-usage/details",
+      "keeper_assertion": "200; numeric counters and JSON details schema",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:安全/权限(token); A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_tools_50",
+      "successor_nodeid": "tests/integration/test_tools_router.py::test_tools_list",
+      "batch": "http-contract",
+      "request": "GET /api/tools",
+      "keeper_assertion": "200 and list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "30",
+        "影响_30": "20",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:tool; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_plugins_82",
+      "successor_nodeid": "tests/integration/test_console_metadata.py::test_api_plugins_list_contract",
+      "batch": "http-contract",
+      "request": "GET /api/plugins",
+      "keeper_assertion": "200; list with id/name/enabled types",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_misc.py::test_get_api_healthz_91",
+      "successor_nodeid": "tests/integration/test_healthz_router.py::test_healthz_structure",
+      "batch": "http-contract",
+      "request": "GET /api/healthz",
+      "keeper_assertion": "200; status=ok, agents_loaded, uptime_seconds",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_language_19",
+      "successor_nodeid": "tests/integration/test_workspace_router_files.py::test_language_roundtrip",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/language",
+      "keeper_assertion": "initial GET200 and typed field; PUT/GET persistence with baseline restoration",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_audio_mode_21",
+      "successor_nodeid": "tests/integration/test_workspace_router_files.py::test_audio_mode_roundtrip",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/audio-mode",
+      "keeper_assertion": "initial GET200 and typed field; PUT/GET persistence with baseline restoration",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_commands_available_36",
+      "successor_nodeid": "tests/integration/test_workspace_tree_skills_hub.py::test_workspace_commands_available",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/commands/available",
+      "keeper_assertion": "200; dict, nonempty commands list and entry name",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_project_directory_37",
+      "successor_nodeid": "tests/integration/test_project_directory_router.py::test_project_directory_get",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/project-directory",
+      "keeper_assertion": "200 and JSON dict",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_git_status_46",
+      "successor_nodeid": "tests/integration/test_git_router.py::test_git_status",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/git/status",
+      "keeper_assertion": "200 and JSON dict",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_git_branches_47",
+      "successor_nodeid": "tests/integration/test_git_router.py::test_git_branches_list",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/git/branches",
+      "keeper_assertion": "200 and JSON list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 30
+      },
+      "reviewed_rationale": "用量/工作区偏好/目录及git查询辅助路径20/局部信息降级10；原吞错宽泛HTTP断言0；保留200及结构/状态owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_checkpoints_status_57",
+      "successor_nodeid": "tests/integration/test_checkpoints_router.py::test_checkpoints_status_returns_structure",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/checkpoints/status",
+      "keeper_assertion": "200 and JSON dict",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:数据完整性/持久化(checkpoint); A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 60
+      },
+      "reviewed_rationale": "认证或恢复/备份主链路30/安全与数据恢复影响30；原吞JSON错误及timeout转成功使断言0；保留真实HTTP强owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_workspace_checkpoints_gc_settings_65",
+      "successor_nodeid": "tests/integration/test_checkpoints_router.py::test_checkpoints_gc_settings_get",
+      "batch": "http-contract",
+      "request": "GET /api/workspace/checkpoints/gc/settings",
+      "keeper_assertion": "200 and JSON dict",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "30",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "65",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:数据完整性/持久化(checkpoint); A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 60
+      },
+      "reviewed_rationale": "认证或恢复/备份主链路30/安全与数据恢复影响30；原吞JSON错误及timeout转成功使断言0；保留真实HTTP强owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_workspace.py::test_get_api_backups_69",
+      "successor_nodeid": "tests/integration/test_console_metadata.py::test_api_backups_list_contract",
+      "batch": "http-contract",
+      "request": "GET /api/backups",
+      "keeper_assertion": "200 and JSON list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 30,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 60
+      },
+      "reviewed_rationale": "认证或恢复/备份主链路30/安全与数据恢复影响30；原吞JSON错误及timeout转成功使断言0；保留真实HTTP强owner",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_skills.py::test_get_api_skills_1",
+      "successor_nodeid": "tests/integration/test_skills_router.py::test_skills_list",
+      "batch": "http-contract",
+      "request": "GET /api/skills",
+      "keeper_assertion": "200; list and skill id/name",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_skills.py::test_get_api_skills_workspaces_4",
+      "successor_nodeid": "tests/integration/test_workspace_tree_skills_hub.py::test_skills_workspaces_list",
+      "batch": "http-contract",
+      "request": "GET /api/skills/workspaces",
+      "keeper_assertion": "200 and JSON list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_skills.py::test_get_api_skills_pool_8",
+      "successor_nodeid": "tests/integration/test_workspace_tree_skills_hub.py::test_skills_pool_list",
+      "batch": "http-contract",
+      "request": "GET /api/skills/pool",
+      "keeper_assertion": "200 and JSON list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_skills.py::test_get_api_skills_pool_builtin_sources_10",
+      "successor_nodeid": "tests/integration/test_workspace_tree_skills_hub.py::test_skills_pool_builtin_sources",
+      "batch": "http-contract",
+      "request": "GET /api/skills/pool/builtin-sources",
+      "keeper_assertion": "200 and JSON list",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/integration/test_contract_batch_skills.py::test_get_api_skills_pool_builtin_notice_11",
+      "successor_nodeid": "tests/integration/test_workspace_tree_skills_hub.py::test_skills_pool_builtin_notice_structure",
+      "batch": "http-contract",
+      "request": "GET /api/skills/pool/builtin-notice",
+      "keeper_assertion": "200 and JSON fingerprint/has_updates/total_changes",
+      "equivalence": "同一真实app_server默认配置/禁用auth/相同GET，无body/query/headers；原宽泛状态码且吞JSON错误/timeout，保留p1节点要求200及结构断言。",
+      "evidence": "tmp/test-plan-execution/batch2-contract.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "5",
+        "回归_5": "0",
+        "总分_100": "45",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:0, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 30,
+        "影响_30": 20,
+        "独有贡献_20": 0,
+        "断言_15": 0,
+        "回归_5": 0,
+        "总分_100": 50
+      },
+      "reviewed_rationale": "工具/插件/技能/健康主链路30/核心发现或服务状态影响20；原吞错宽泛HTTP断言0；同真实HTTP/p1边界承接",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    },
+    {
+      "removed_nodeid": "tests/unit/plugins/test_download_catalog_helpers.py::test_fetch_json_passes_plain_json_through_untouched",
+      "successor_nodeid": "tests/unit/plugins/test_download_catalog_helpers.py::test_fetch_json_declares_json_accept_and_gzip_encoding",
+      "batch": "catalog",
+      "equivalence": "相同空响应headers、plaintext JSON对象布尔值、_FakeResponse及真实_fetch_json解码；owner精确对象断言并增加请求header/URL/timeout验证，URL/key拼写不参与解码分支。",
+      "evidence": "tmp/test-plan-execution/batch2-catalog.md",
+      "previous_assessment": {
+        "必要性_30": "20",
+        "影响_30": "10",
+        "独有贡献_20": "10",
+        "断言_15": "10",
+        "回归_5": "0",
+        "总分_100": "50",
+        "评分性质": "STATIC-v1",
+        "状态": "静态初评",
+        "依据": "N:辅助暂估; I:无; A:1, eq:1, oracle:0"
+      },
+      "reviewed_scores": {
+        "必要性_30": 20,
+        "影响_30": 10,
+        "独有贡献_20": 0,
+        "断言_15": 15,
+        "回归_5": 0,
+        "总分_100": 45
+      },
+      "reviewed_rationale": "root逐项复核20/10/0/15/0；相同明文JSON解码和精确结果，owner另验证请求边界；没有因分数删除",
+      "ci_savings_seconds": null,
+      "score_is_deletion_authority": false
+    }
+  ]
+}
