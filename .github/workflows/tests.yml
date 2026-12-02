@@ -440,7 +440,7 @@ jobs:
         run: |
           # Phase-1 simplification (plan v1.6, item 1-4): subprocess coverage
           # removed from the PR gate; nightly keeps integration coverage via
-          # its own dispatch (coverage_platforms input).
+          # the shared test-execution-policy.json policy.
           PYTEST_RC=0
           pytest tests/integration -v \
             -n auto --dist=loadscope --timeout=300 \

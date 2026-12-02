@@ -279,9 +279,8 @@ jobs:
         id: e2e_coverage
         if: always()
         shell: bash
-        env:
-          SHARD_SUFFIX: ${{ inputs.shard_suffix }}
         run: |
+          STOP_RC=0
           if [ -f /tmp/qwenpaw-e2e.pid ]; then
             PID=$(cat /tmp/qwenpaw-e2e.pid)
             kill -INT "$PID" 2>/dev/null || true
@@ -289,18 +288,21 @@ jobs:
               kill -0 "$PID" 2>/dev/null || break
               sleep 1
             done
-            kill -9 "$PID" 2>/dev/null || true
+            if kill -0 "$PID" 2>/dev/null; then
+              echo "::error::Backend did not exit and flush gracefully"
+              tail -80 /tmp/qwenpaw-e2e.log || true
+              kill -9 "$PID" 2>/dev/null || true
+              STOP_RC=1
+            fi
+          else
+            STOP_RC=1
           fi
-
-          # Shard-aware data file name: ".coverage.e2e" for single-shard
-          # callers (empty suffix, unchanged behaviour), ".coverage.e2e.<s>"
-          # for parallel shards so the nightly fan-out can merge them.
-          DATA_NAME=".coverage.e2e${SHARD_SUFFIX:+.$SHARD_SUFFIX}"
+          mkdir -p artifacts/coverage/e2e
 
           cd .e2e_coverage
           if compgen -G "e2e_subproc*" > /dev/null 2>&1; then
             coverage combine --data-file=e2e_subproc
-            cp e2e_subproc "../$DATA_NAME"
+            cp e2e_subproc ../artifacts/coverage/e2e/.coverage
             coverage xml  --data-file=e2e_subproc -o ../coverage.e2e.xml    || [ "$?" -eq 2 ]
             coverage html --data-file=e2e_subproc -d ../htmlcov-e2e         || [ "$?" -eq 2 ]
             echo "## E2E Backend Coverage"          >> "$GITHUB_STEP_SUMMARY"
@@ -309,6 +311,9 @@ jobs:
             echo "No E2E coverage data collected"
             exit 1
           fi
+          cd ..
+          python -c "from pathlib import Path; from scripts.ci_test_matrix import validate_coverage_sources; validate_coverage_sources(Path('artifacts/coverage'), ['e2e'])"
+          exit "$STOP_RC"
 
       # ---- Upload artifacts ----
       - name: Enforce test execution budget
@@ -334,11 +339,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-data-e2e${{ inputs.shard_suffix != '' && format('-{0}', inputs.shard_suffix) || '' }}
-          path: |
-            .coverage.e2e${{ inputs.shard_suffix != '' && format('.{0}', inputs.shard_suffix) || '' }}
-            coverage.e2e.xml
-          retention-days: 1
+          name: coverage-data-e2e-ubuntu-latest-py${{ inputs.python_version }}-${{ inputs.shard_suffix || 'all' }}
+          path: artifacts/coverage/e2e/.coverage
+          retention-days: 14
+          if-no-files-found: error
           include-hidden-files: true
 
       - name: Upload E2E test report

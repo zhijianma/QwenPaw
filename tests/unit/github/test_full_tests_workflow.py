@@ -79,3 +79,51 @@ def test_frontend_budget_includes_coverage_processing():
     assert finish["if"] == "always()"
     assert "steps.vitest.outcome" in finish["env"]["TEST_OUTCOME"]
     assert "steps.frontend_coverage.outcome" in finish["env"]["TEST_OUTCOME"]
+
+
+def test_schedule_dispatch_and_release_share_policy():
+    path = ROOT / ".github/workflows/full-tests-nightly.yml"
+    workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+    assert "coverage_platforms" not in path.read_text()
+    assert (
+        "coverage_platforms"
+        not in (ROOT / ".github/workflows/release.yml").read_text()
+    )
+    for tier in ("unit-tests", "contract-tests", "integrated-tests"):
+        commands = "\n".join(
+            step.get("run", "") for step in workflow["jobs"][tier]["steps"]
+        )
+        assert "--policy .github/ci/test-execution-policy.json" in commands
+    for name in (
+        "e2e-p0",
+        "e2e-p1",
+        "e2e-p2",
+        "e2e-release-gate",
+        "e2e-release-watch",
+    ):
+        job = workflow["jobs"][name]
+        assert job["with"]["python_version"] == "3.13"
+        assert job.get("continue-on-error", "false") == "false"
+    summary = "\n".join(
+        step.get("run", "")
+        for step in workflow["jobs"]["test-summary"]["steps"]
+    )
+    assert "needs.e2e-release-gate.result" in summary
+    assert "needs.e2e-release-watch.result" in summary
+    assert "needs.coverage-report.result" in summary
+
+
+def test_coverage_report_requires_each_form_source_before_merge():
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/full-tests-nightly.yml").read_text(),
+        Loader=yaml.BaseLoader,
+    )
+    report = workflow["jobs"]["coverage-report"]
+    assert report.get("continue-on-error", "false") == "false"
+    assert "e2e-release-gate" in report["needs"]
+    assert "e2e-release-watch" in report["needs"]
+    commands = "\n".join(step.get("run", "") for step in report["steps"])
+    assert "expected_coverage_sources" in commands
+    assert "validate_coverage_sources" in commands
+    assert "validate_native_lines" in commands
+    assert "No coverage data files found" not in commands

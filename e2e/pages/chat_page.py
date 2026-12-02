@@ -1042,7 +1042,7 @@ class ChatPage(BasePage):
         # ---- Gate 0: did send actually trigger a new round ----
         if not getattr(self, "_send_triggered_round", True):
             logger.error(
-                "[wait_ai] send_message did not observe a user acknowledgement, "
+                "[wait_ai] send_message has no user acknowledgement, "
                 "no new round was triggered. Treat as failure."
             )
             return None

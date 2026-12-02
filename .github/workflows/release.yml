@@ -823,7 +823,6 @@ jobs:
     uses: ./.github/workflows/full-tests-nightly.yml
     with:
       form: release
-      coverage_platforms: all
     secrets: inherit
 
   finalize:

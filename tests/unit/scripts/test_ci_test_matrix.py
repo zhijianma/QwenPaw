@@ -367,6 +367,7 @@ def policy_document(tmp_path):
     path.write_text("def test_native(): pass\n")
     return {
         "schema_version": 1,
+        "native_reference_validated": True,
         "representative": {"os": "ubuntu-latest", "python": "3.13"},
         "budget_seconds": 1200,
         "matrix_profiles": [
@@ -376,6 +377,7 @@ def policy_document(tmp_path):
                 "python": "3.11",
                 "coverage_files": ["tests/unit/test_native.py"],
                 "serial_files": [],
+                "required_native_lines": {"src/qwenpaw/native.py": [1]},
                 "workers": 1,
                 "coverage_evidence": {
                     "tests/unit/test_native.py": {
@@ -665,3 +667,46 @@ def test_parallel_segments_isolate_default_runtime_state(runner, tmp_path):
     assert len(owners) == 2
     assert {p.read_text() for p in owners} == {"gw0", "gw1"}
     assert runner.run_segments([segment], output) == 0
+
+
+def test_source_map_records_executable_lines_without_running_code(
+    runner,
+    tmp_path,
+):
+    root = tmp_path / "source"
+    path = root / "src/qwenpaw/example.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        'if (\n    True\n):\n    raise RuntimeError("no execute")\n',
+    )
+    output = tmp_path / "results"
+    runner.write_source_map(root, output)
+    result = json.loads((output / "source-map.json").read_text())
+    assert 4 in result["executable_lines"]["src/qwenpaw/example.py"]
+    assert result["python"] == runner.platform.python_version()
+    assert len(result["source_hashes"]["src/qwenpaw/example.py"]) == 64
+
+
+def test_candidate_policy_requires_explicit_diagnostic_mode(
+    runner,
+    tmp_path,
+    policy_document,
+):
+    policy_document["native_reference_validated"] = False
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(policy_document))
+    with pytest.raises(ValueError, match="not validated"):
+        runner.load_policy(path, tmp_path)
+    assert (
+        runner.load_policy(
+            path,
+            tmp_path,
+            allow_unverified=True,
+        )
+        == policy_document
+    )
+    policy_document["native_reference_validated"] = True
+    policy_document["matrix_profiles"][0]["required_native_lines"] = {}
+    path.write_text(json.dumps(policy_document))
+    with pytest.raises(ValueError, match="native line"):
+        runner.load_policy(path, tmp_path)

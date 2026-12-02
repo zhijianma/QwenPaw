@@ -4,6 +4,7 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from coverage import CoverageData
+from coverage import Coverage, CoverageData
 import psutil
 import pytest
 
@@ -35,7 +36,7 @@ def worker_benchmark_rounds(counts=(1, 2)):
     return [counts, list(reversed(counts)), counts]
 
 
-def load_policy(path, root):
+def load_policy(path, root, *, allow_unverified=False):
     """Accept only the current explicit, evidenced execution policy."""
     policy = json.loads(path.read_text(encoding="utf-8"))
     if policy.get("schema_version") != 1:
@@ -47,6 +48,8 @@ def load_policy(path, root):
         "python": "3.13",
     }:
         raise ValueError("Unexpected general coverage representative")
+    if not allow_unverified and not policy.get("native_reference_validated"):
+        raise ValueError("Native coverage reference is not validated")
     identities = set()
     for profile in policy["matrix_profiles"]:
         identity = (profile["tier"], profile["os"], profile["python"])
@@ -65,6 +68,12 @@ def load_policy(path, root):
             raise ValueError(f"Unsupported matrix profile: {identity}")
         if profile["workers"] not in (1, 2, 4, "auto"):
             raise ValueError("Unsupported worker setting")
+        if (
+            not allow_unverified
+            and profile["coverage_files"]
+            and not profile.get("required_native_lines")
+        ):
+            raise ValueError("Missing required native line evidence")
         for key in ("coverage_files", "serial_files"):
             files = profile[key]
             if len(files) != len(set(files)):
@@ -141,6 +150,30 @@ def expected_coverage_sources(policy, form):
         for suffix in suffixes
     )
     return sources
+
+
+def write_source_map(root, output):
+    """Record each interpreter's executable-line denominator and source hash."""
+    analyzer = Coverage(data_file=None)
+    lines, hashes = {}, {}
+    for path in sorted((root / "src/qwenpaw").rglob("*.py")):
+        name = path.relative_to(root).as_posix()
+        _file, statements, excluded, _missing, _formatted = analyzer.analysis2(
+            str(path),
+        )
+        lines[name] = sorted(set(statements) - set(excluded))
+        hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "source-map.json").write_text(
+        json.dumps(
+            {
+                "python": platform.python_version(),
+                "executable_lines": lines,
+                "source_hashes": hashes,
+            },
+        ),
+        encoding="utf-8",
+    )
 
 
 def validate_native_lines(actual, required):
@@ -657,12 +690,15 @@ def main(argv=None):
         choices=["1,2", "2,4"],
         default="1,2",
     )
-    parser.add_argument("--phase", choices=["start", "finish"])
+    parser.add_argument("--phase", choices=["start", "finish", "source-map"])
     parser.add_argument("--test-outcome", default="failure")
     parser.add_argument("--selection", default="")
     parser.add_argument("--policy", type=Path)
     parser.add_argument("files", nargs="*")
     args = parser.parse_args(argv)
+    if args.phase == "source-map":
+        write_source_map(Path.cwd(), args.output)
+        return 0
     if args.phase == "start":
         start_timer(
             args.output,
@@ -764,7 +800,11 @@ def main(argv=None):
     if args.policy:
         if args.benchmark or args.core == "none":
             parser.error("Policy execution requires a coverage core")
-        policy = load_policy(args.policy, Path.cwd())
+        policy = load_policy(
+            args.policy,
+            Path.cwd(),
+            allow_unverified=args.diagnostic,
+        )
         segments = policy_segments(
             policy,
             args.tier,

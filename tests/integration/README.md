@@ -230,9 +230,8 @@ Each worker combines its own subprocess data; the controller merges all at the e
   not exercise model providers.
 - **No real channel I/O**: only configuration-layer tests for channels;
   IM webhook/long-poll paths are not covered here.
-- **Windows coverage is opt-in**: by default Windows skips subprocess
-  coverage. To collect it, trigger `full-tests-nightly.yml` via
-  `workflow_dispatch` with `coverage_platforms=windows` (or `all`).
-  Scheduled nightly runs collect all 4 platforms automatically.
-  `tests.yml` (PR/push gate) always collects coverage on ubuntu/py3.10
-  only.
+- **Coverage ownership**: `full-tests-nightly.yml` collects general Python
+  coverage on Ubuntu/Python 3.13 and native platform subsets according to
+  `.github/ci/test-execution-policy.json`. Scheduled, manual, and release-test
+  forms use the same policy; all four functional matrix entries still run.
+  `tests.yml` (PR/push gate) does not collect subprocess coverage.
