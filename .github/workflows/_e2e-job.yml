@@ -32,6 +32,10 @@ on:
         description: 'Backend Python interpreter for the representative environment'
         type: string
         default: '3.13'
+      budget_seconds:
+        description: 'Actual test execution budget; P1 may use 1800'
+        type: number
+        default: 1200
       coverage_core:
         description: 'Verified coverage collection core'
         type: string
@@ -321,7 +325,8 @@ jobs:
         run: |
           python -m scripts.ci_test_matrix --tier e2e --os ubuntu-latest \
             --output artifacts/test-performance/e2e --phase finish \
-            --test-outcome "$TEST_OUTCOME"
+            --test-outcome "$TEST_OUTCOME" \
+            --budget-seconds "${{ inputs.budget_seconds }}"
 
       - name: Upload E2E execution timing
         if: always()

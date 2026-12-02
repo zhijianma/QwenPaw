@@ -2,7 +2,6 @@
 """Execute CI test segments within one matrix's wall-time budget."""
 
 import argparse
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -14,7 +13,6 @@ import shutil
 import subprocess
 import sys
 import time
-import threading
 
 from coverage import Coverage, CoverageData
 import psutil
@@ -30,12 +28,6 @@ def benchmark_rounds(version):
         cores[index % len(cores) :] + cores[: index % len(cores)]
         for index in range(3)
     ]
-
-
-def worker_benchmark_rounds(counts=(1, 2)):
-    """Compare identical samples with alternating worker order."""
-    counts = list(counts)
-    return [counts, list(reversed(counts)), counts]
 
 
 def load_policy(path, root, *, allow_unverified=False):
@@ -68,6 +60,11 @@ def load_policy(path, root, *, allow_unverified=False):
             )
         ):
             raise ValueError(f"Unsupported matrix profile: {identity}")
+        budget = profile.get("budget_seconds", policy["budget_seconds"])
+        if budget not in (1200, 1800):
+            raise ValueError("Unsupported matrix budget")
+        if budget == 1800 and not profile.get("budget_evidence"):
+            raise ValueError("Missing slow matrix budget evidence")
         if profile["workers"] not in (1, 2, 4, "auto"):
             raise ValueError("Unsupported worker setting")
         if (
@@ -568,65 +565,6 @@ def finish_timer(artifact_dir, test_outcome, budget_seconds=1200.0):
     return 0 if passed and within_budget else 1
 
 
-@contextmanager
-def resource_samples():
-    """Sample owned RSS and host pressure; short-lived peaks may be missed."""
-    usage = {
-        "sample_interval_seconds": 0.5,
-        "samples": 0,
-        "logical_cpus": psutil.cpu_count(),
-        "total_memory_bytes": psutil.virtual_memory().total,
-        "peak_tree_rss_bytes": 0,
-        "peak_process_count": 0,
-        "min_available_memory_bytes": psutil.virtual_memory().available,
-        "peak_system_cpu_percent": 0.0,
-        "sampling_errors": 0,
-    }
-    stopped = threading.Event()
-    owner = psutil.Process()
-
-    def sample():
-        psutil.cpu_percent()
-        while True:
-            try:
-                processes = [owner, *owner.children(recursive=True)]
-                rss = 0
-                for process in processes:
-                    try:
-                        rss += process.memory_info().rss
-                    except (psutil.NoSuchProcess, psutil.AccessDenied):
-                        continue
-                usage["peak_tree_rss_bytes"] = max(
-                    usage["peak_tree_rss_bytes"],
-                    rss,
-                )
-                usage["peak_process_count"] = max(
-                    usage["peak_process_count"],
-                    len(processes),
-                )
-                usage["min_available_memory_bytes"] = min(
-                    usage["min_available_memory_bytes"],
-                    psutil.virtual_memory().available,
-                )
-                usage["peak_system_cpu_percent"] = max(
-                    usage["peak_system_cpu_percent"],
-                    psutil.cpu_percent(),
-                )
-                usage["samples"] += 1
-            except (psutil.Error, OSError):
-                usage["sampling_errors"] += 1
-            if stopped.wait(usage["sample_interval_seconds"]):
-                break
-
-    monitor = threading.Thread(target=sample, daemon=True)
-    monitor.start()
-    try:
-        yield usage
-    finally:
-        stopped.set()
-        monitor.join()
-
-
 def run_segments(
     segments: list[Segment],
     artifact_dir: Path,
@@ -661,7 +599,7 @@ def run_segments(
         with (artifact_dir / f"{segment.name}.log").open(
             "w",
             encoding="utf-8",
-        ) as log, resource_samples() as usage:
+        ) as log:
             try:
                 completed = subprocess.run(
                     segment.argv,
@@ -695,7 +633,6 @@ def run_segments(
                 "argv": segment.argv,
                 "returncode": returncode,
                 "wall_seconds": time.perf_counter() - segment_start,
-                "resources": usage,
             },
         )
         if returncode == 130:
@@ -746,14 +683,14 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--diagnostic", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
-    parser.add_argument("--benchmark-workers", action="store_true")
-    parser.add_argument(
-        "--worker-counts",
-        choices=["1,2", "2,4"],
-        default="1,2",
-    )
     parser.add_argument("--phase", choices=["start", "finish", "source-map"])
     parser.add_argument("--test-outcome", default="failure")
+    parser.add_argument(
+        "--budget-seconds",
+        type=int,
+        choices=[1200, 1800],
+        default=1200,
+    )
     parser.add_argument("--selection", default="")
     parser.add_argument("--policy", type=Path)
     parser.add_argument("files", nargs="*")
@@ -775,42 +712,13 @@ def main(argv=None):
         )
         return 0
     if args.phase == "finish":
-        return finish_timer(args.output, args.test_outcome)
+        return finish_timer(
+            args.output,
+            args.test_outcome,
+            args.budget_seconds,
+        )
     if not args.files:
         parser.error("At least one test path is required")
-    if args.benchmark_workers:
-        if not args.diagnostic or args.tier != "unit":
-            parser.error(
-                "--benchmark-workers requires diagnostic unit samples",
-            )
-        results = []
-        comparison = tuple(
-            int(value) for value in args.worker_counts.split(",")
-        )
-        for repeat, counts in enumerate(worker_benchmark_rounds(comparison)):
-            for workers in counts:
-                results.append(
-                    main(
-                        [
-                            "--tier",
-                            args.tier,
-                            "--os",
-                            args.os,
-                            "--core",
-                            args.core,
-                            "--workers",
-                            str(workers),
-                            "--diagnostic",
-                            "--output",
-                            str(
-                                args.output
-                                / f"repeat-{repeat}-workers-{workers}",
-                            ),
-                            *args.files,
-                        ],
-                    ),
-                )
-        return int(any(results))
     if args.benchmark:
         if not args.diagnostic or args.tier != "unit":
             parser.error("--benchmark requires diagnostic unit samples")
@@ -875,8 +783,8 @@ def main(argv=None):
             args.output,
             args.core,
         )
-        workers = next(
-            profile["workers"]
+        selected_profile = next(
+            profile
             for profile in policy["matrix_profiles"]
             if (profile["tier"], profile["os"], profile["python"])
             == (
@@ -885,9 +793,15 @@ def main(argv=None):
                 ".".join(platform.python_version().split(".")[:2]),
             )
         )
+        workers = selected_profile["workers"]
+        args.budget_seconds = selected_profile.get(
+            "budget_seconds",
+            policy["budget_seconds"],
+        )
     return run_segments(
         segments,
         args.output,
+        budget_seconds=args.budget_seconds,
         enforce_budget=not args.diagnostic,
         metadata={
             "sha": os.environ.get("GITHUB_SHA", "local"),

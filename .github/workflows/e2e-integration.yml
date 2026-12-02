@@ -17,4 +17,5 @@ jobs:
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: ${{ github.event.inputs.test_marker || 'p0' }}
+      budget_seconds: ${{ inputs.test_marker == 'p1' && 1800 || 1200 }}
     secrets: inherit

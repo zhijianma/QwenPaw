@@ -595,12 +595,6 @@ def test_policy_execution_collects_once_and_runs_all_nodes(
     )
 
 
-def test_worker_benchmark_rotates_serial_and_parallel(runner):
-    cases = runner.worker_benchmark_rounds()
-    assert cases == [[1, 2], [2, 1], [1, 2]]
-    assert runner.worker_benchmark_rounds((2, 4)) == [[2, 4], [4, 2], [2, 4]]
-
-
 def test_stale_evidence_cannot_make_an_empty_command_pass(runner, tmp_path):
     (tmp_path / "junit.xml").write_text("<testsuite/>")
     (tmp_path / "nodes.json").write_text('["old::test"]')
@@ -712,22 +706,54 @@ def test_candidate_policy_requires_explicit_diagnostic_mode(
         runner.load_policy(path, tmp_path)
 
 
-def test_resource_evidence_includes_owned_child_process(runner, tmp_path):
-    segment = runner.Segment(
-        [
-            sys.executable,
-            "-c",
-            "import time; data = bytearray(32 * 1024 * 1024); "
-            "time.sleep(1)",
-        ],
-        {},
-        "memory-sample",
+def test_slow_matrix_budget_requires_explicit_evidence(
+    runner,
+    tmp_path,
+    policy_document,
+):
+    profile = policy_document["matrix_profiles"][0]
+    profile["budget_seconds"] = 1800
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(policy_document))
+    with pytest.raises(ValueError, match="budget evidence"):
+        runner.load_policy(path, tmp_path)
+    profile["budget_evidence"] = "Measured full reference: 3332 seconds"
+    path.write_text(json.dumps(policy_document))
+    assert runner.load_policy(path, tmp_path) == policy_document
+    profile["budget_seconds"] = 1801
+    path.write_text(json.dumps(policy_document))
+    with pytest.raises(ValueError, match="budget"):
+        runner.load_policy(path, tmp_path)
+
+
+@pytest.mark.parametrize("elapsed, expected", [(1799.9, 0), (1800.1, 1)])
+def test_slow_e2e_timer_enforces_thirty_minutes(
+    runner,
+    tmp_path,
+    monkeypatch,
+    elapsed,
+    expected,
+):
+    now = [0.0]
+    monkeypatch.setattr(runner.time, "perf_counter", lambda: now[0])
+    runner.start_timer(tmp_path, {})
+    now[0] = elapsed
+    assert (
+        runner.main(
+            [
+                "--tier",
+                "e2e",
+                "--os",
+                "ubuntu-latest",
+                "--phase",
+                "finish",
+                "--output",
+                str(tmp_path),
+                "--test-outcome",
+                "success",
+                "--budget-seconds",
+                "1800",
+            ],
+        )
+        == expected
     )
-    assert runner.run_segments([segment], tmp_path) == 0
-    result = json.loads((tmp_path / "summary.json").read_text())
-    usage = result["segment_results"][0]["resources"]
-    assert usage["samples"] >= 2
-    assert usage["peak_process_count"] >= 2
-    assert usage["peak_tree_rss_bytes"] >= 32 * 1024 * 1024
-    assert usage["min_available_memory_bytes"] > 0
-    assert 0 <= usage["peak_system_cpu_percent"] <= 100

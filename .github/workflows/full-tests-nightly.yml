@@ -50,8 +50,6 @@ on:
           - 'none'
           - 'reference'
           - 'sample'
-          - 'workers'
-          - 'workers4'
           - 'selected'
 
 jobs:
@@ -141,7 +139,7 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.unit
         run: |
-          if [ "${{ inputs.diagnostic }}" = "sample" ] || [ "${{ inputs.diagnostic }}" = "workers" ] || [ "${{ inputs.diagnostic }}" = "workers4" ]; then
+          if [ "${{ inputs.diagnostic }}" = "sample" ]; then
             if [ "${{ inputs.diagnostic }}" = "sample" ] && [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
               exit 0
             fi
@@ -153,19 +151,8 @@ jobs:
                 --os "${{ matrix.os }}" --phase source-map \
                 --output artifacts/test-performance/unit
             fi
-            BENCHMARK="--benchmark"
-            CORE="ctrace"
-            COUNTS="1,2"
-            if [ "${{ inputs.diagnostic }}" = "workers" ] || [ "${{ inputs.diagnostic }}" = "workers4" ]; then
-              BENCHMARK="--benchmark-workers"
-              if [ "${{ inputs.diagnostic }}" = "workers4" ]; then
-                COUNTS="2,4"
-              elif [ "${{ matrix.python-version }}" = "3.11" ]; then
-                CORE="none"
-              fi
-            fi
             python -m scripts.ci_test_matrix --tier unit \
-              --os "${{ matrix.os }}" --diagnostic $BENCHMARK --core "$CORE" --worker-counts "$COUNTS" \
+              --os "${{ matrix.os }}" --diagnostic --benchmark --core ctrace \
               --output artifacts/test-performance/unit \
               tests/unit/agents/tools/test_run_tool_batch_engine.py \
               tests/unit/workspace/test_prompt.py \
@@ -330,7 +317,7 @@ jobs:
           if-no-files-found: error
 
   integrated-tests:
-    if: inputs.diagnostic != 'sample' && inputs.diagnostic != 'workers' && inputs.diagnostic != 'workers4'
+    if: inputs.diagnostic != 'sample'
     name: Integrated Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -499,6 +486,7 @@ jobs:
       python_version: '3.13'
       coverage_core: 'ctrace'
       shard_suffix: p1
+      budget_seconds: 1800
     secrets: inherit
 
   e2e-p2:

@@ -14,7 +14,9 @@
       "workers": 1,
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 3332.633 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "unit",
@@ -23,7 +25,9 @@
       "workers": 1,
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 2807.269 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "unit",
@@ -1219,7 +1223,9 @@
           "reason": "Native path, permission, process or runtime behavior in imported platform-sensitive code",
           "evidence": "src/qwenpaw/config/utils.py; src/qwenpaw/constant.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 4115.932 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "unit",
@@ -2420,7 +2426,9 @@
           "reason": "Native path, permission, process or runtime behavior in imported platform-sensitive code",
           "evidence": "src/qwenpaw/config/utils.py; src/qwenpaw/constant.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 4141 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "contract",
@@ -2489,7 +2497,9 @@
       "workers": "auto",
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 1733 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "integration",
@@ -2498,7 +2508,9 @@
       "workers": "auto",
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 1310.121 seconds (runs 46789195073 / 46806739945)."
     },
     {
       "tier": "integration",
@@ -2890,7 +2902,9 @@
           "reason": "Native backend filesystem, credential, subprocess and executable-path behavior through public endpoints",
           "evidence": "tests/integration/conftest.py; tests/integration/helpers.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 2917.103 seconds (runs 46789195073 / 46806739945)."
     }
   ],
   "native_reference_validated": false
