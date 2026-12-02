@@ -489,3 +489,118 @@ def test_missing_timer_cannot_pass(runner, tmp_path):
     assert runner.finish_timer(tmp_path, "success") != 0
     summary = json.loads((tmp_path / "summary.json").read_text())
     assert summary["test_outcome"] == "failure"
+
+
+def test_partition_verification_checks_worker_agreement_and_union(
+    runner,
+    tmp_path,
+):
+    baseline = tmp_path / "collection"
+    baseline.mkdir()
+    (baseline / "nodes.json").write_text(json.dumps(["a::one", "b::two"]))
+    segment = tmp_path / "segment-0"
+    segment.mkdir()
+    for worker in ("gw0", "gw1"):
+        (segment / f"nodes-{worker}.json").write_text(
+            json.dumps(["a::one", "b::two"]),
+        )
+    runner.verify_partition_output(tmp_path, [])
+    (segment / "nodes-gw1.json").write_text(json.dumps(["a::one"]))
+    with pytest.raises(ValueError, match="worker"):
+        runner.verify_partition_output(tmp_path, [])
+    (segment / "nodes-gw0.json").write_text(json.dumps(["a::one"]))
+    with pytest.raises(ValueError, match="Node mismatch"):
+        runner.verify_partition_output(tmp_path, [])
+
+
+def test_partition_verification_combines_every_required_source(
+    runner,
+    tmp_path,
+):
+    for name, nodes in (
+        ("collection", ["a::one", "b::two"]),
+        ("segment-0", ["a::one"]),
+        ("segment-1", ["b::two"]),
+    ):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "nodes.json").write_text(json.dumps(nodes))
+    sources = ["segment-0", "segment-1"]
+    for index, source in enumerate(sources):
+        data = CoverageData(basename=str(tmp_path / source / ".coverage"))
+        data.add_lines({"/checkout/src/qwenpaw/example.py": {index + 1}})
+        data.write()
+    runner.verify_partition_output(tmp_path, sources)
+    combined = CoverageData(basename=str(tmp_path / ".coverage"))
+    combined.read()
+    assert set(combined.lines("src/qwenpaw/example.py")) == {1, 2}
+    (tmp_path / "segment-1/.coverage").unlink()
+    with pytest.raises(ValueError, match="Missing coverage source"):
+        runner.verify_partition_output(tmp_path, sources)
+
+
+def test_policy_execution_collects_once_and_runs_all_nodes(
+    runner,
+    tmp_path,
+    monkeypatch,
+    policy_document,
+):
+    root = Path(__file__).resolve().parents[3]
+    monkeypatch.setenv("PYTHONPATH", str(root))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(runner.platform, "python_version", lambda: "3.11.18")
+    profile = policy_document["matrix_profiles"][0]
+    profile["coverage_files"] = []
+    profile["coverage_evidence"] = {}
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(policy_document))
+    output = tmp_path / "results"
+    assert (
+        runner.main(
+            [
+                "--tier",
+                "unit",
+                "--os",
+                "windows-latest",
+                "--policy",
+                str(policy),
+                "--output",
+                str(output),
+                "tests/unit",
+            ],
+        )
+        == 0
+    )
+    integrity = json.loads((output / "integrity.json").read_text())
+    assert integrity["nodes"] == 1
+    summary = json.loads((output / "summary.json").read_text())
+    assert [s["name"] for s in summary["segment_results"]] == [
+        "collection",
+        "segment-0",
+        "verify-partitions",
+    ]
+    assert (
+        len(
+            ET.parse(
+                output / "segment-0/junit.xml",
+            ).findall(".//testcase"),
+        )
+        == 1
+    )
+
+
+def test_worker_benchmark_rotates_serial_and_parallel(runner):
+    cases = runner.worker_benchmark_rounds()
+    assert cases == [[1, 2], [2, 1], [1, 2]]
+
+
+def test_stale_evidence_cannot_make_an_empty_command_pass(runner, tmp_path):
+    (tmp_path / "junit.xml").write_text("<testsuite/>")
+    (tmp_path / "nodes.json").write_text('["old::test"]')
+    (tmp_path / "runtime.json").write_text("{}")
+    segment = runner.Segment(
+        [sys.executable, "-c", "pass"],
+        {"QWENPAW_TEST_ARTIFACT_DIR": str(tmp_path)},
+        "empty",
+    )
+    assert runner.run_segments([segment], tmp_path) == 1

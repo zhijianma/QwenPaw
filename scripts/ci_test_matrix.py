@@ -28,6 +28,11 @@ def benchmark_rounds(version):
     ]
 
 
+def worker_benchmark_rounds():
+    """Compare identical samples with alternating worker order."""
+    return [[1, 2], [2, 1], [1, 2]]
+
+
 def load_policy(path, root):
     """Accept only the current explicit, evidenced execution policy."""
     policy = json.loads(path.read_text(encoding="utf-8"))
@@ -163,6 +168,43 @@ def validate_nodes(expected, groups):
         raise ValueError(f"Node mismatch: missing={missing}, extra={extra}")
 
 
+def verify_partition_output(directory, coverage_sources):
+    """Require the original nodes and complete, uniquely owned coverage."""
+    expected = json.loads(
+        (directory / "collection/nodes.json").read_text(encoding="utf-8"),
+    )
+    groups = []
+    for segment in sorted(directory.glob("segment-*")):
+        if not segment.is_dir():
+            continue
+        collections = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted(segment.glob("nodes*.json"))
+        ]
+        if not collections or any(
+            nodes != collections[0] for nodes in collections
+        ):
+            raise ValueError(
+                f"Missing or inconsistent worker nodes: {segment}",
+            )
+        groups.append(collections[0])
+    validate_nodes(expected, groups)
+    if coverage_sources:
+        sources = validate_coverage_sources(directory, coverage_sources)
+        merged = {}
+        for files in sources.values():
+            for name, lines in files.items():
+                merged.setdefault(name, set()).update(lines)
+        combined = CoverageData(basename=str(directory / ".coverage"))
+        combined.erase()
+        combined.add_lines(merged)
+        combined.write()
+    (directory / "integrity.json").write_text(
+        json.dumps({"nodes": len(expected), "sources": coverage_sources}),
+        encoding="utf-8",
+    )
+
+
 def integration_coverage_segment(artifact_dir, name):
     """Export each already-flushed subprocess database before the next run."""
     return Segment(
@@ -201,6 +243,71 @@ def build_segments(partitions, tier, artifact_dir, core):
                     f"{name}-coverage-copy",
                 ),
             )
+    return segments
+
+
+def policy_segments(policy, tier, os_name, files, output, core):
+    """Collect the unchanged suite, execute partitions, then verify evidence."""
+    version = ".".join(platform.python_version().split(".")[:2])
+    profiles = [
+        profile
+        for profile in policy["matrix_profiles"]
+        if (profile["tier"], profile["os"], profile["python"])
+        == (tier, os_name, version)
+    ]
+    if len(profiles) != 1:
+        raise ValueError("Exactly one policy profile is required")
+    profile = profiles[0]
+    all_files = []
+    for name in files:
+        path = Path(name)
+        if path.is_dir():
+            all_files.extend(
+                str(file) for file in sorted(path.rglob("test_*.py"))
+            )
+        else:
+            all_files.append(name)
+    representative = policy["representative"] == {
+        "os": os_name,
+        "python": version,
+    }
+    partitions = partition_files(
+        all_files,
+        all_files if representative else profile["coverage_files"],
+        profile["serial_files"],
+        workers=profile["workers"],
+    )
+    collection = make_pytest_segment(
+        files,
+        tier,
+        output / "collection",
+        core="none",
+        workers=1,
+    )
+    collection.name = "collection"
+    collection.argv.append("--collect-only")
+    segments = [collection, *build_segments(partitions, tier, output, core)]
+    sources = [
+        f"segment-{index}"
+        for index, part in enumerate(partitions)
+        if part["collect_coverage"]
+    ]
+    segments.append(
+        Segment(
+            [
+                sys.executable,
+                "-c",
+                "from pathlib import Path; import json,sys; "
+                "from scripts.ci_test_matrix import verify_partition_output; "
+                "verify_partition_output(Path(sys.argv[1]), "
+                "json.loads(sys.argv[2]))",
+                str(output.resolve()),
+                json.dumps(sources),
+            ],
+            {},
+            "verify-partitions",
+        ),
+    )
     return segments
 
 
@@ -392,6 +499,12 @@ def run_segments(
     artifact_dir.mkdir(parents=True, exist_ok=True)
     results = []
     for segment in segments:
+        results_dir = segment.env.get("QWENPAW_TEST_ARTIFACT_DIR")
+        if results_dir:
+            directory = Path(results_dir)
+            for pattern in ("junit.xml", "nodes*.json", "runtime*.json"):
+                for path in directory.glob(pattern):
+                    path.unlink()
         environment = os.environ.copy()
         for key, value in segment.env.items():
             if value is None:
@@ -487,9 +600,11 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--diagnostic", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--benchmark-workers", action="store_true")
     parser.add_argument("--phase", choices=["start", "finish"])
     parser.add_argument("--test-outcome", default="failure")
     parser.add_argument("--selection", default="")
+    parser.add_argument("--policy", type=Path)
     parser.add_argument("files", nargs="*")
     args = parser.parse_args(argv)
     if args.phase == "start":
@@ -509,6 +624,36 @@ def main(argv=None):
         return finish_timer(args.output, args.test_outcome)
     if not args.files:
         parser.error("At least one test path is required")
+    if args.benchmark_workers:
+        if not args.diagnostic or args.tier != "unit":
+            parser.error(
+                "--benchmark-workers requires diagnostic unit samples",
+            )
+        results = []
+        for repeat, counts in enumerate(worker_benchmark_rounds()):
+            for workers in counts:
+                results.append(
+                    main(
+                        [
+                            "--tier",
+                            args.tier,
+                            "--os",
+                            args.os,
+                            "--core",
+                            args.core,
+                            "--workers",
+                            str(workers),
+                            "--diagnostic",
+                            "--output",
+                            str(
+                                args.output
+                                / f"repeat-{repeat}-workers-{workers}",
+                            ),
+                            *args.files,
+                        ],
+                    ),
+                )
+        return int(any(results))
     if args.benchmark:
         if not args.diagnostic or args.tier != "unit":
             parser.error("--benchmark requires diagnostic unit samples")
@@ -556,6 +701,18 @@ def main(argv=None):
                 args.output.resolve(),
                 "coverage-copy",
             ),
+        )
+    if args.policy:
+        if args.benchmark or args.core == "none":
+            parser.error("Policy execution requires a coverage core")
+        policy = load_policy(args.policy, Path.cwd())
+        segments = policy_segments(
+            policy,
+            args.tier,
+            args.os,
+            args.files,
+            args.output,
+            args.core,
         )
     return run_segments(
         segments,

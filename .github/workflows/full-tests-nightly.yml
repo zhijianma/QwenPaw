@@ -67,6 +67,7 @@ on:
           - 'none'
           - 'reference'
           - 'sample'
+          - 'workers'
 
 jobs:
   unit-tests:
@@ -155,13 +156,23 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.unit
         run: |
-          if [ "${{ inputs.diagnostic }}" = "sample" ]; then
-            if [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
+          if [ "${{ inputs.diagnostic }}" = "sample" ] || [ "${{ inputs.diagnostic }}" = "workers" ]; then
+            if [ "${{ inputs.diagnostic }}" = "sample" ] && [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
               exit 0
             fi
+            BENCHMARK="--benchmark"
+            CORE="ctrace"
+            if [ "${{ inputs.diagnostic }}" = "workers" ]; then
+              BENCHMARK="--benchmark-workers"
+              if [ "${{ matrix.python-version }}" = "3.11" ]; then
+                CORE="none"
+              fi
+            fi
             python -m scripts.ci_test_matrix --tier unit \
-              --os "${{ matrix.os }}" --diagnostic --benchmark \
+              --os "${{ matrix.os }}" --diagnostic $BENCHMARK --core "$CORE" \
               --output artifacts/test-performance/unit \
+              tests/unit/agents/tools/test_run_tool_batch_engine.py \
+              tests/unit/workspace/test_prompt.py \
               tests/unit/security/tool_guard/test_engine.py \
               tests/unit/agents/test_prompt_sections.py \
               tests/unit/channels/test_channel_host.py::test_failed_worker_update_restores_usable_source_and_config \
@@ -192,7 +203,7 @@ jobs:
           fi
 
       - name: Upload unit timing reference
-        if: always() && (inputs.diagnostic == 'reference' || (inputs.diagnostic == 'sample' && matrix.os == 'ubuntu-latest'))
+        if: always() && (inputs.diagnostic == 'reference' || inputs.diagnostic == 'workers' || (inputs.diagnostic == 'sample' && matrix.os == 'ubuntu-latest'))
         uses: actions/upload-artifact@v4
         with:
           name: test-performance-unit-${{ matrix.os }}-py${{ matrix.python-version }}
@@ -317,7 +328,7 @@ jobs:
           include-hidden-files: true
 
   integrated-tests:
-    if: inputs.diagnostic != 'sample'
+    if: inputs.diagnostic != 'sample' && inputs.diagnostic != 'workers'
     name: Integrated Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
