@@ -8,6 +8,7 @@ Call register_all(page) to set up all mocks at once.
 from __future__ import annotations
 
 import json
+import re
 from typing import List
 
 from playwright.sync_api import Page
@@ -35,7 +36,7 @@ def register_all(page: Page):
     # Catch-all: return empty JSON for any unmatched /api/ routes.
     # Registered first so specific routes (registered after) take priority.
     page.route(
-        "**/api/**",
+        re.compile(r"^https?://[^/]+/api/"),
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",

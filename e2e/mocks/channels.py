@@ -93,10 +93,10 @@ def register(page: Page):
             body=json.dumps(_MOCK_CHANNELS),
         )
 
-    page.route("**/api/config/channels/types**", _handle_types)
     page.route(
         "**/api/config/channels/*/qrcode**",
         lambda route: route.fallback(),
     )
     page.route("**/api/config/channels/*", _handle_get_channel)
     page.route("**/api/config/channels", _handle_list)
+    page.route("**/api/config/channels/types**", _handle_types)

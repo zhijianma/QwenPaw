@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from playwright.sync_api import Page
 
 _MOCK_SESSIONS = [
@@ -73,4 +74,4 @@ def register(page: Page):
         "**/api/chats/*",
         _handle_get,
     )  # GET / DELETE / PUT specific session
-    page.route("**/api/chats", _handle_list)  # GET all / POST new
+    page.route(re.compile(r"/api/chats(?:\?.*)?$"), _handle_list)

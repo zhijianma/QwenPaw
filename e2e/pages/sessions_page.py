@@ -49,8 +49,7 @@ class SessionsPage(BasePage):
 
     # Filter bar
     FILTER_USER_ID_INPUT = 'input[placeholder*="User ID" i], input[placeholder*="用户" i]'
-    FILTER_CHANNEL_SELECT = '.ant-select[data-placeholder*="Channel" i], .qwenpaw-select'
-    FILTER_RESET_BTN = 'button:has-text("Reset"), button:has-text("重置")'
+    FILTER_CHANNEL_SELECT = '.sessions-filter-select'
 
     # Session table
     #
@@ -176,7 +175,7 @@ class SessionsPage(BasePage):
     PAGINATION_PREV = '.ant-pagination-prev'
 
     # Edit drawer
-    SESSION_DRAWER = '[class*=drawer], .ant-drawer, .qwenpaw-drawer'
+    SESSION_DRAWER = '[role="dialog"].qwenpaw-drawer-content'
     DRAWER_TITLE = '[class*=drawer] .ant-drawer-header-title, .ant-drawer-title, .qwenpaw-drawer-title'
     DRAWER_CLOSE = '.ant-drawer-close, .qwenpaw-drawer-close'
 
@@ -433,12 +432,8 @@ class SessionsPage(BasePage):
         """
         rows = self.get_session_rows()
         for row in rows:
-            try:
-                id_cell = row.locator(self.SESSION_ID_COL).first
-                if session_id in id_cell.inner_text():
-                    return row
-            except Exception:
-                continue
+            if row.get_attribute("data-row-key") == session_id:
+                return row
         return None
 
     def find_session_by_name(self, name: str) -> Optional[Locator]:
@@ -486,14 +481,27 @@ class SessionsPage(BasePage):
         """Filter by Channel."""
         logger.info(f"Filtering by channel: {channel}")
         self.page.locator(self.FILTER_CHANNEL_SELECT).first.click()
-        self.page.locator(f'.ant-select-option:has-text("{channel}")').first.click()
+        self.page.locator('.qwenpaw-select-item-option').filter(
+            has_text=re.compile(rf"^{re.escape(channel)}$")
+        ).click()
         self.wait_for_loading()
         return self
 
     def reset_filter(self) -> "SessionsPage":
         """Reset filters."""
         logger.info("Resetting filters")
-        self.page.locator(self.FILTER_RESET_BTN).first.click()
+        self.page.get_by_placeholder(
+            re.compile(r"^(Filter by Title|按标题筛选)$")
+        ).fill("")
+        self.page.locator(self.FILTER_USER_ID_INPUT).first.fill("")
+        channel = self.page.locator(self.FILTER_CHANNEL_SELECT)
+        channel.hover()
+        clear = channel.locator('.qwenpaw-select-clear')
+        if clear.count():
+            clear.click()
+        expect(
+            channel.locator('.qwenpaw-select-selection-item')
+        ).to_have_count(0)
         self.wait_for_loading()
         return self
 
@@ -507,8 +515,9 @@ class SessionsPage(BasePage):
             column_name: column name (ID, Name, CreatedAt, etc.)
         """
         logger.info(f"Sorting by {column_name}")
-        sort_btn = self.page.locator(f'.ant-table-column-sorters:has-text("{column_name}")').first
-        sort_btn.click()
+        self.page.get_by_role(
+            "columnheader", name=column_name, exact=True
+        ).click()
         self.wait_for_loading()
         return self
 
