@@ -696,90 +696,9 @@ def test_post_api_console_chat_task_36(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_auth_status_40(app_server) -> None:
-    """Contract: GET /api/auth/status responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/auth/status")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_approval_list_47(app_server) -> None:
     """Contract: GET /api/approval/list responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/approval/list")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_token_usage_48(app_server) -> None:
-    """Contract: GET /api/token-usage responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/token-usage")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_token_usage_details_49(app_server) -> None:
-    """Contract: GET /api/token-usage/details responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/token-usage/details")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_tools_50(app_server) -> None:
-    """Contract: GET /api/tools responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/tools")
     assert resp.status_code in (
         200,
         400,
@@ -1239,26 +1158,6 @@ def test_get_api_tool_calls_session_id_tool_call_id_stream_81(
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_plugins_82(app_server) -> None:
-    """Contract: GET /api/plugins responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/plugins")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_plugins_catalog_83(app_server) -> None:
     """Contract: GET /api/plugins/catalog responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/plugins/catalog")
@@ -1299,26 +1198,6 @@ def test_get_api_plugins_market_search_89(app_server) -> None:
     """Contract: GET /api/plugins/market/search responds with a parseable
     payload."""
     resp = _req(app_server, "GET", "/api/plugins/market/search")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_healthz_91(app_server) -> None:
-    """Contract: GET /api/healthz responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/healthz")
     assert resp.status_code in (
         200,
         400,

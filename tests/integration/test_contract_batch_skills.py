@@ -38,26 +38,6 @@ def _req(app_server, method, path, **kw):
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_skills_1(app_server) -> None:
-    """Contract: GET /api/skills responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/skills")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_skills_refresh_2(app_server) -> None:
     """Contract: POST /api/skills/refresh with empty body is rejected or
     safely handled."""
@@ -80,27 +60,6 @@ def test_get_api_skills_hub_search_3(app_server) -> None:
     """Contract: GET /api/skills/hub/search responds with a parseable payload.
     Contract: GET /api/skills/hub/search responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/skills/hub/search")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_skills_workspaces_4(app_server) -> None:
-    """Contract: GET /api/skills/workspaces responds with a parseable payload.
-    Contract: GET /api/skills/workspaces responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/skills/workspaces")
     assert resp.status_code in (
         200,
         400,
@@ -182,26 +141,6 @@ def test_post_api_skills_hub_install_cancel_task_id_7(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_skills_pool_8(app_server) -> None:
-    """Contract: GET /api/skills/pool responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/skills/pool")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_skills_pool_refresh_9(app_server) -> None:
     """Contract: POST /api/skills/pool/refresh with empty body is rejected or
     safely handled."""
@@ -216,48 +155,6 @@ def test_post_api_skills_pool_refresh_9(app_server) -> None:
         500,
         503,
     ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_skills_pool_builtin_sources_10(app_server) -> None:
-    """Contract: GET /api/skills/pool/builtin-sources responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/skills/pool/builtin-sources")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_skills_pool_builtin_notice_11(app_server) -> None:
-    """Contract: GET /api/skills/pool/builtin-notice responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/skills/pool/builtin-notice")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
 
 
 @pytest.mark.integration

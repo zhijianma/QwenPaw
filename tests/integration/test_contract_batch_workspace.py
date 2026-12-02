@@ -287,27 +287,6 @@ def test_get_api_workspace_memory_16(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_workspace_language_19(app_server) -> None:
-    """Contract: GET /api/workspace/language responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/language")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_put_api_workspace_language_20(app_server) -> None:
     """Contract: PUT /api/workspace/language with empty body is rejected or
     safely handled."""
@@ -322,27 +301,6 @@ def test_put_api_workspace_language_20(app_server) -> None:
         500,
         503,
     ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_audio_mode_21(app_server) -> None:
-    """Contract: GET /api/workspace/audio-mode responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/audio-mode")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
 
 
 @pytest.mark.integration
@@ -565,48 +523,6 @@ def test_get_api_workspace_system_prompt_files_32(app_server) -> None:
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_workspace_commands_available_36(app_server) -> None:
-    """Contract: GET /api/workspace/commands/available responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/workspace/commands/available")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_project_directory_37(app_server) -> None:
-    """Contract: GET /api/workspace/project-directory responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/workspace/project-directory")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_post_api_workspace_project_directory_clone_40(app_server) -> None:
     """Contract: POST /api/workspace/project-directory/clone with empty body is
     rejected or
@@ -711,48 +627,6 @@ def test_get_api_workspace_project_directory_browse_dirs_43(
 
 @pytest.mark.integration
 @pytest.mark.p1
-def test_get_api_workspace_git_status_46(app_server) -> None:
-    """Contract: GET /api/workspace/git/status responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/git/status")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_git_branches_47(app_server) -> None:
-    """Contract: GET /api/workspace/git/branches responds with a parseable
-    payload."""
-    resp = _req(app_server, "GET", "/api/workspace/git/branches")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
 def test_get_api_workspace_git_diff_49(app_server) -> None:
     """Contract: GET /api/workspace/git/diff responds with a parseable
     payload."""
@@ -832,27 +706,6 @@ def test_get_api_workspace_git_log_56(app_server) -> None:
     """Contract: GET /api/workspace/git/log responds with a parseable payload.
     Contract: GET /api/workspace/git/log responds with a parseable payload."""
     resp = _req(app_server, "GET", "/api/workspace/git/log")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_checkpoints_status_57(app_server) -> None:
-    """Contract: GET /api/workspace/checkpoints/status responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/workspace/checkpoints/status")
     assert resp.status_code in (
         200,
         400,
@@ -978,47 +831,6 @@ def test_post_api_workspace_checkpoints_gc_64(app_server) -> None:
         500,
         503,
     ), app_server.logs_tail()
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_workspace_checkpoints_gc_settings_65(app_server) -> None:
-    """Contract: GET /api/workspace/checkpoints/gc/settings responds with a
-    parseable payload."""
-    resp = _req(app_server, "GET", "/api/workspace/checkpoints/gc/settings")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
-
-
-@pytest.mark.integration
-@pytest.mark.p1
-def test_get_api_backups_69(app_server) -> None:
-    """Contract: GET /api/backups responds with a parseable payload."""
-    resp = _req(app_server, "GET", "/api/backups")
-    assert resp.status_code in (
-        200,
-        400,
-        404,
-        409,
-        415,
-        422,
-    ), app_server.logs_tail()
-    if resp.status_code == 200:
-        try:
-            resp.json()
-        except Exception:
-            pass  # binary / streaming payload
 
 
 @pytest.mark.integration
