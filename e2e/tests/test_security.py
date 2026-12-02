@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from config.settings import config
+from pages.security_page import SecurityPage
 from utils.helpers import log_test_step, log_test_result
 
 logger = logging.getLogger(__name__)
@@ -1015,3 +1016,50 @@ class TestSecurityBatchRuleToggle:
             logger.info("Not enough rule switches, skipping toggle test")
 
         log_test_result(test_name, True, 0)
+
+
+@pytest.mark.ui_smoke
+def test_guard_toggle_waits_for_persistence_and_rejects_failure(page):
+    """An optimistic switch is not proof that auto-save succeeded."""
+    page.route(
+        "http://security.test/",
+        lambda route: route.fulfill(
+            body="<html></html>", content_type="text/html",
+        ),
+    )
+    page.goto("http://security.test/")
+    for status in (200, 503):
+        received = []
+
+        def save(route):
+            assert route.request.post_data_json["enabled"] is False
+            received.append(status)
+            route.fulfill(status=status, json={"enabled": False})
+
+        endpoint = "http://security.test/api/config/security/tool-guard"
+        page.route(endpoint, save)
+        page.set_content("""
+            <button role="tab" aria-selected="true">Tool Guard</button>
+            <div class="qwenpaw-tabs-tabpane-active">
+              <button class="qwenpaw-switch" role="switch"
+                aria-checked="true">Enable</button>
+            </div>
+            <script>
+              document.querySelector('[role="switch"]').onclick = event => {
+                event.target.setAttribute('aria-checked', 'false');
+                setTimeout(() => fetch(
+                  'http://security.test/api/config/security/tool-guard', {
+                    method: 'PUT',
+                    body: JSON.stringify({enabled: false})
+                  }), 1600);
+              };
+            </script>
+        """)
+        guard = SecurityPage(page)
+        if status == 200:
+            guard.toggle_guard()
+        else:
+            with pytest.raises(AssertionError, match="persist"):
+                guard.toggle_guard()
+        assert received == [status]
+        page.unroute(endpoint, save)

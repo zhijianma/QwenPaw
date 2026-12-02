@@ -41,7 +41,6 @@ class TestSecurityGuardsDeep:
 
         log_test_step("2. Switch to tool guard tab")
         security_page.switch_to_tab("toolGuard")
-        security_page.page.wait_for_timeout(1500)
 
         log_test_step("3. Read current guard state")
         initial_enabled = security_page.is_guard_enabled()
@@ -49,8 +48,6 @@ class TestSecurityGuardsDeep:
 
         log_test_step("4. Toggle guard and save")
         security_page.toggle_guard()
-        security_page.click_save()
-        security_page.page.wait_for_timeout(2000)
 
         log_test_step("5. Verify state persisted after reload")
         security_page.page.reload()
@@ -61,16 +58,11 @@ class TestSecurityGuardsDeep:
 
         log_test_step("6. Restore original state")
         security_page.toggle_guard()
-        security_page.click_save()
-        security_page.page.wait_for_timeout(1500)
 
         log_test_step("7. Switch to file guard tab and repeat")
         security_page.switch_to_tab("fileGuard")
-        security_page.page.wait_for_timeout(1500)
         file_initial = security_page.is_guard_enabled()
         security_page.toggle_guard()
-        security_page.click_save()
-        security_page.page.wait_for_timeout(1500)
         security_page.page.reload()
         security_page.wait_for_page_loaded()
         security_page.switch_to_tab("fileGuard")
@@ -78,8 +70,6 @@ class TestSecurityGuardsDeep:
         assert file_toggled != file_initial, "File guard state did not persist"
         # restore
         security_page.toggle_guard()
-        security_page.click_save()
-        security_page.page.wait_for_timeout(1000)
 
         log_test_step("8. Inspect protected tools select and path input")
         security_page.switch_to_tab("toolGuard")

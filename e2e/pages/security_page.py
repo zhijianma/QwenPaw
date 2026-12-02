@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from typing import Optional, List, Dict, Any
+from urllib.parse import urlsplit
 from playwright.sync_api import Page, Locator, expect, TimeoutError
 
 from pages.base_page import BasePage
@@ -98,13 +99,14 @@ class SecurityPage(BasePage):
 
         expect(tab_locator).to_be_visible(timeout=self.timeout)
         tab_locator.click()
-        self.page.wait_for_timeout(1500)
+        expect(tab_locator).to_have_attribute("aria-selected", "true")
 
         # Verify the panel is active
         active_panel = self.page.locator(self.ACTIVE_PANEL).first
         expect(active_panel).to_be_visible(timeout=self.timeout)
 
-        logger.info(f"Switched to {tab_name} tab")
+        expect(self.get_guard_toggle()).to_be_enabled(timeout=self.timeout)
+        logger.info("Switched to %s tab", tab_name)
         return self
 
     # ========== Guard switch methods ==========
@@ -126,9 +128,29 @@ class SecurityPage(BasePage):
         """Toggle the guard switch."""
         switch = self.get_guard_toggle()
         expect(switch).to_be_visible(timeout=self.timeout)
-        switch.click()
-        self.page.wait_for_timeout(1000)
-        logger.info("Guard switch toggled")
+        expect(switch).to_be_enabled(timeout=self.timeout)
+        expected = switch.get_attribute("aria-checked") != "true"
+        tab = self.get_tool_guard_tab()
+        name = (
+            "tool-guard" if tab.get_attribute("aria-selected") == "true"
+            else "file-guard"
+        )
+        endpoint = f"/api/config/security/{name}"
+        with self.page.expect_response(
+            lambda response: response.request.method == "PUT"
+            and urlsplit(response.url).path == endpoint,
+            timeout=self.timeout,
+        ) as saved:
+            switch.click()
+        response = saved.value
+        assert response.ok, f"Guard did not persist: HTTP {response.status}"
+        assert response.json().get("enabled") is expected, (
+            "Guard did not persist the requested state"
+        )
+        expect(switch).to_have_attribute(
+            "aria-checked", str(expected).lower(),
+        )
+        logger.info("Guard switch persisted")
         return self
 
     def enable_guard(self) -> "SecurityPage":
@@ -141,14 +163,6 @@ class SecurityPage(BasePage):
         """Disable the guard."""
         if self.is_guard_enabled():
             self.toggle_guard()
-        return self
-
-    # ========== Save action ==========
-
-    def click_save(self) -> "SecurityPage":
-        """Wait for the security workbench's debounced auto-save."""
-        self.page.wait_for_timeout(1500)
-        logger.info("Security configuration auto-save completed")
         return self
 
     # ========== Misc helpers ==========
