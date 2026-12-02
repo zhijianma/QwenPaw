@@ -4,12 +4,12 @@
 
 ## 范围与检查清单
 
-- [x] 原始清单为`tmp/test-plan-execution/collection/nodes.json`，收集点9cbca1ced；初评开始点961a76bc1。最新使用qwenpaw-qoder环境仅执行collect-only（7.77s），清单为`tmp/test-plan-execution/scores/current-collection/nodes.json`，基于HEAD491d73f2c及本轮未提交变更，实际20,545节点。
-- [x] 20,547条历史记录，18,825 Unit、1,722 Integration；979个测试源文件的全部节点均解析到实际AST函数。
-- [x] 20,335条STATIC-v1，212条REVIEWED；其中211条保留原五维分数、总分和复核依据，1条插件参数副本经新增深审更新为65分；原211条中74条既有复跑记录保留；Hub原137条复核行已更新复跑状态，其中136条active在删减后通过（0.52s），1条删除行保留历史。最新证据以主审计文档为准。
-- [x] 保留已删除节点的历史行；active集合20,545 = 原collection减两个已确认删除节点再加39条必要回归。Unit active18,823，Integration active1,722。新增24条覆盖来源metadata校验、15条Integration覆盖完整性测试；新增项使用相同STATIC-v1规则，标记必要回归，均无历史CI计时。
+- [x] 原始清单为`tmp/test-plan-execution/collection/nodes.json`，收集点9cbca1ced；初评开始点961a76bc1。最新使用qwenpaw-qoder环境仅执行collect-only（7.46s），清单为`tmp/test-plan-execution/scores/current-collection/nodes.json`，基于HEADcf2316501f及本轮未提交变更，实际20,553节点。
+- [x] 20,559条历史记录，18,837 Unit、1,722 Integration；979个测试源文件的全部节点均解析到实际AST函数。
+- [x] 20,347条STATIC-v1，212条REVIEWED；其中211条保留原五维分数、总分和复核依据，1条插件参数副本经新增深审更新为65分；原211条中74条既有复跑记录保留；Hub原137条复核行已更新复跑状态，其中136条active在删减后通过（0.52s），1条删除行保留历史。最新证据以主审计文档为准。
+- [x] 保留已删除节点的历史行；active集合20,553 = 原collection减两个已确认删除节点，加39条必要回归，将1条父进程覆盖测试扩展为6条PID格式×launcher_offset参数实例（净增5），另加3条父进程身份拒绝边界。Unit active18,831，Integration active1,722。新增24条覆盖来源metadata校验、15条Integration覆盖完整性测试；随后父进程覆盖测试扩展为None/空前缀/pid前缀3种格式×launcher_offset=0/100，共6项；0承接原同PID行为，100验证Windows venv launcher与解释器PID分离；另新增missing_identity/wrong_attempt/wrong_pid拒绝边界。旧无参数及中间3个格式节点均以superseded保留，指向当前offset=0实例。历史共2条精简删除与4条参数扩展替代，后者不计精简收益。新增项使用相同STATIC-v1规则，标记必要回归，均无历史CI计时。
 - [x] 唯一nodeid、全量集合、分项上限、五项之和、原211条分数不变均通过检查。
-- [x] 125,924条历史JUnit结果精确关联到20,436个节点；111条无匹配，明确缺失，不填0。
+- [x] 125,924条历史JUnit结果精确关联到20,436个节点；123条历史行无匹配（其中119条active、4条superseded），明确缺失，不填0。
 - [x] 125,924个(node_key,source_id)组合唯一，耗时非负；只读取Unit/Integration的执行JUnit，未把collection JUnit当执行。
 - [ ] 当前最终SHA的完整矩阵验收、逐项深审及全部独有性证明：本初评未提供。
 
