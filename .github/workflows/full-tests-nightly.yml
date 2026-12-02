@@ -58,6 +58,14 @@ on:
           - 'macos'
           - 'windows'
           - 'all'
+      diagnostic:
+        description: 'Reference coverage only; never a performance acceptance run'
+        required: false
+        default: 'none'
+        type: choice
+        options:
+          - 'none'
+          - 'reference'
 
 jobs:
   unit-tests:
@@ -146,6 +154,12 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.unit
         run: |
+          if [ "${{ inputs.diagnostic }}" = "reference" ]; then
+            python -m scripts.ci_test_matrix --tier unit \
+              --os "${{ matrix.os }}" --core ctrace --diagnostic \
+              --output artifacts/test-performance/unit tests/unit
+            exit $?
+          fi
           # Coverage is collected only on the ubuntu/py3.13 entry so the
           # data file can be uploaded for coverage-report. Other matrix
           # entries only verify cross-platform compatibility.
@@ -158,6 +172,16 @@ jobs:
           else
             pytest tests/unit -v
           fi
+
+      - name: Upload unit timing reference
+        if: always() && inputs.diagnostic == 'reference'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-performance-unit-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: artifacts/test-performance/unit
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Upload unit coverage data
         if: |
@@ -174,6 +198,7 @@ jobs:
           include-hidden-files: true
 
   contract-tests:
+    if: inputs.diagnostic != 'reference'
     name: Contract Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -391,6 +416,13 @@ jobs:
           # plugin install on macOS). Lift the floor on non-Linux runners.
           QWENPAW_INTEGRATION_HTTP_TIMEOUT: ${{ matrix.os != 'ubuntu-latest' && '120' || '' }}
         run: |
+          if [ "${{ inputs.diagnostic }}" = "reference" ]; then
+            python -m scripts.ci_test_matrix --tier integration \
+              --os "${{ matrix.os }}" --core ctrace --workers auto \
+              --diagnostic --output artifacts/test-performance/integration \
+              tests/integration
+            exit $?
+          fi
           # Nightly always runs the full -m integration sweep (p0 + p1 +
           # p2), unlike tests.yml which gates by GITHUB_EVENT_NAME.
           if [ -n "$QWENPAW_INTEGRATION_COVERAGE" ]; then
@@ -441,6 +473,16 @@ jobs:
               -n auto --dist=loadscope --timeout=300 -m integration
           fi
 
+      - name: Upload integration timing reference
+        if: always() && inputs.diagnostic == 'reference'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-performance-integration-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: artifacts/test-performance/integration
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Upload integration coverage data
         if: always() && steps.cov_flag.outputs.enabled == '1'
         uses: actions/upload-artifact@v4
@@ -475,7 +517,7 @@ jobs:
   # would silently drag in 12 slash_commands cases that carry a
   # priority marker but no integration marker.
   e2e-p0:
-    if: inputs.form != 'release'
+    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -483,7 +525,7 @@ jobs:
     secrets: inherit
 
   e2e-p1:
-    if: inputs.form != 'release'
+    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p1'
@@ -491,7 +533,7 @@ jobs:
     secrets: inherit
 
   e2e-p2:
-    if: inputs.form != 'release'
+    if: inputs.form != 'release' && inputs.diagnostic != 'reference'
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p2'
@@ -511,7 +553,7 @@ jobs:
   # cases was an implementation split by Qin Qiong, tacitly accepted, never an
   # explicit maintainer decision (the old comment claimed otherwise).
   e2e-release-gate:
-    if: inputs.form == 'release'
+    if: inputs.form == 'release' && inputs.diagnostic != 'reference'
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -520,7 +562,7 @@ jobs:
     secrets: inherit
 
   e2e-release-watch:
-    if: inputs.form == 'release'
+    if: inputs.form == 'release' && inputs.diagnostic != 'reference'
     uses: ./.github/workflows/_e2e-job.yml
     with:
       test_marker: 'integration and p0'
@@ -529,6 +571,7 @@ jobs:
     secrets: inherit
 
   frontend-tests:
+    if: inputs.diagnostic != 'reference'
     name: Frontend Tests (Vitest)
     runs-on: ubuntu-latest
     defaults:
@@ -580,7 +623,7 @@ jobs:
   coverage-report:
     name: Coverage Report
     needs: [unit-tests, contract-tests, integrated-tests, e2e-p0, e2e-p1, e2e-p2, frontend-tests]
-    if: always()
+    if: always() && inputs.diagnostic != 'reference'
     continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
@@ -773,7 +816,7 @@ jobs:
   test-summary:
     name: Test Summary
     needs: [unit-tests, contract-tests, integrated-tests, e2e-p0, e2e-p1, e2e-p2, e2e-release-gate, e2e-release-watch, frontend-tests, coverage-report]
-    if: always()
+    if: always() && inputs.diagnostic != 'reference'
     runs-on: ubuntu-latest
     steps:
       - name: Check test results
