@@ -31,18 +31,30 @@ from helpers import (
 )
 
 _HTTP_TIMEOUT = default_http_timeout(60.0)
+_PARENT_MARKER = "INTEG-FORK-PARENT"
+
+
+class ForkLLMHandler(MockLLMHandler):
+    """Issue one spawn, including when a fork copies parent messages."""
+
+    def _stream_tool_call(self):
+        self.server.force_tool_call = False
+        super()._stream_tool_call()
 
 
 @pytest.fixture(scope="module")
 def mock_llm():
     """Module-scoped mock OpenAI server."""
-    srv = HTTPServer(("127.0.0.1", 0), MockLLMHandler)
+    srv = HTTPServer(("127.0.0.1", 0), ForkLLMHandler)
     srv.force_error = False
     srv.force_tool_call = False
+    srv.force_tool_call_user_marker = _PARENT_MARKER
     port = srv.server_address[1]
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     yield srv, f"http://127.0.0.1:{port}/v1"
+    srv.force_tool_call = False
+    srv.force_tool_call_user_marker = None
     srv.shutdown()
 
 
@@ -221,7 +233,7 @@ def test_fork_agent_endpoint_on_git_repo(
 @pytest.mark.p1
 def test_spawn_subagent_with_fork_worktree(
     app_server,
-    git_repo,  # pylint: disable=redefined-outer-name,unused-argument
+    git_repo,  # pylint: disable=redefined-outer-name
     mock_llm,  # pylint: disable=redefined-outer-name
     provider,  # pylint: disable=redefined-outer-name,unused-argument
 ):
@@ -244,6 +256,14 @@ def test_spawn_subagent_with_fork_worktree(
     srv.tool_call_arguments = json.dumps(
         {"task": "work in a fork", "fork": True, "timeout": 120},
     )
+    registry_path = git_repo / ".qwenpaw" / "fork_registry.json"
+    previous = (
+        json.loads(registry_path.read_text(encoding="utf-8"))["forks"]
+        if registry_path.exists()
+        else {}
+    )
+    task_id = None
+    body = None
     try:
         submit = app_server.api_request(
             "POST",
@@ -256,7 +276,9 @@ def test_spawn_subagent_with_fork_worktree(
                     {
                         "role": "user",
                         "type": "message",
-                        "content": [{"type": "text", "text": "fork it"}],
+                        "content": [
+                            {"type": "text", "text": _PARENT_MARKER},
+                        ],
                     },
                 ],
                 "request_context": {"approval_level": "off"},
@@ -265,26 +287,91 @@ def test_spawn_subagent_with_fork_worktree(
         )
         assert submit.status_code == 200, app_server.logs_tail()[-2000:]
         task_id = submit.json()["task_id"]
-        # Real worktree provisioning plus a subagent run can take a
-        # few minutes; the coverage goal (fork pipeline entered) is met
-        # once the task is accepted and progressing, so accept either a
-        # finished task or one still running after a bounded wait.
-        deadline = time.time() + 60.0
-        body = None
-        while time.time() < deadline:
+        deadline = time.monotonic() + 60.0
+        while time.monotonic() < deadline:
             poll = app_server.api_request(
                 "GET",
                 f"/api/console/chat/task/{task_id}",
                 timeout=default_http_timeout(15.0),
             )
+            assert poll.status_code == 200, poll.text
             body = poll.json()
             if body.get("status") == "finished":
                 break
             time.sleep(0.5)
         assert body is not None, "no task status returned"
-        assert body.get("status") in ("finished", "running"), body
+        assert body.get("status") == "finished", body
+        assert body["result"]["status"] == "completed", body
+        forks = json.loads(registry_path.read_text(encoding="utf-8"))["forks"]
+        created = [
+            value for key, value in forks.items() if key not in previous
+        ]
+        assert len(created) == 1, created
+        assert created[0]["status"] == "finalized", created
+        assert Path(created[0]["worktree"]).is_dir(), created
+        assert "[FORK_BRANCH:" in json.dumps(body), body
     finally:
         srv.force_tool_call = False
+        if task_id is not None and (
+            body is None or body.get("status") != "finished"
+        ):
+            stop = app_server.api_request(
+                "POST",
+                "/api/console/chat/stop",
+                params={"chat_id": "console:integ-fork-spawn"},
+                timeout=default_http_timeout(15.0),
+            )
+            assert stop.status_code == 200, stop.text
+        if task_id is not None:
+            stopped = set()
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                poll = app_server.api_request(
+                    "GET",
+                    f"/api/console/chat/task/{task_id}",
+                    timeout=default_http_timeout(15.0),
+                )
+                assert poll.status_code == 200, poll.text
+                body = poll.json()
+                forks = (
+                    json.loads(registry_path.read_text(encoding="utf-8"))[
+                        "forks"
+                    ]
+                    if registry_path.exists()
+                    else {}
+                )
+                sessions = {"console:integ-fork-spawn"} | {
+                    value["session_id"]
+                    for key, value in forks.items()
+                    if key not in previous
+                }
+                chats = app_server.api_request(
+                    "GET",
+                    "/api/chats",
+                    timeout=default_http_timeout(15.0),
+                )
+                assert chats.status_code == 200, chats.text
+                active = [
+                    chat
+                    for chat in chats.json()
+                    if chat["session_id"] in sessions
+                    and chat["status"] != "idle"
+                ]
+                if not active and body.get("status") == "finished":
+                    break
+                for chat in active:
+                    if chat["id"] not in stopped:
+                        stop = app_server.api_request(
+                            "POST",
+                            "/api/console/chat/stop",
+                            params={"chat_id": chat["id"]},
+                            timeout=default_http_timeout(15.0),
+                        )
+                        assert stop.status_code == 200, stop.text
+                        stopped.add(chat["id"])
+                time.sleep(0.1)
+            assert body.get("status") == "finished", body
+            assert not active, active
 
 
 @pytest.mark.integration
