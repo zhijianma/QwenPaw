@@ -4,7 +4,7 @@
     "os": "ubuntu-latest",
     "python": "3.13"
   },
-  "budget_seconds": 1200,
+  "budget_seconds": 1800,
   "reference_run": 46806739945,
   "matrix_profiles": [
     {
@@ -16,7 +16,7 @@
       "coverage_files": [],
       "coverage_evidence": {},
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 3332.633 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "unit",
@@ -27,7 +27,7 @@
       "coverage_files": [],
       "coverage_evidence": {},
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 2807.269 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "unit",
@@ -1225,7 +1225,7 @@
         }
       },
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 4115.932 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "unit",
@@ -2428,7 +2428,7 @@
         }
       },
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 4141 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "contract",
@@ -2437,7 +2437,9 @@
       "workers": 1,
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "contract",
@@ -2446,7 +2448,9 @@
       "workers": 1,
       "serial_files": [],
       "coverage_files": [],
-      "coverage_evidence": {}
+      "coverage_evidence": {},
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "contract",
@@ -2467,7 +2471,9 @@
           "reason": "Native path, permission, process or runtime behavior in imported platform-sensitive code",
           "evidence": "src/qwenpaw/security/tool_guard/guardians/file_guardian.py; src/qwenpaw/security/tool_guard/guardians/rule_guardian.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "contract",
@@ -2488,7 +2494,9 @@
           "reason": "Native path, permission, process or runtime behavior in imported platform-sensitive code",
           "evidence": "src/qwenpaw/security/tool_guard/guardians/file_guardian.py; src/qwenpaw/security/tool_guard/guardians/rule_guardian.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "integration",
@@ -2499,7 +2507,7 @@
       "coverage_files": [],
       "coverage_evidence": {},
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 1733 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "integration",
@@ -2510,7 +2518,7 @@
       "coverage_files": [],
       "coverage_evidence": {},
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 1310.121 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "integration",
@@ -2706,7 +2714,9 @@
           "reason": "Native backend filesystem, credential, subprocess and executable-path behavior through public endpoints",
           "evidence": "tests/integration/conftest.py; tests/integration/helpers.py; full native reference run 46806739945; selected replay pending"
         }
-      }
+      },
+      "budget_seconds": 1800,
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     },
     {
       "tier": "integration",
@@ -2909,7 +2919,7 @@
         }
       },
       "budget_seconds": 1800,
-      "budget_evidence": "User approved 30 minutes for measured slow matrices; reference execution 2917.103 seconds (runs 46789195073 / 46806739945)."
+      "budget_evidence": "User approved a uniform 30-minute actual execution limit on 2026-12-03; original workers retained."
     }
   ],
   "native_reference_validated": false

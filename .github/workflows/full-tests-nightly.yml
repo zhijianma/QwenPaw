@@ -15,7 +15,7 @@ name: Full Tests Nightly
 #
 # General Python coverage is collected on Ubuntu/Python 3.13. Native
 # platform subsets and worker settings come from test-execution-policy.json.
-# Each original matrix owns one cumulative 1200-second execution budget.
+# Each original matrix owns one cumulative 1800-second execution budget.
 
 on:
   # Reusable so release.yml can invoke the release-time gate form

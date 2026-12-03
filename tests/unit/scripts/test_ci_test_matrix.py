@@ -26,7 +26,7 @@ def runner():
 
 @pytest.mark.parametrize(
     "elapsed, expected",
-    [(1199.9, 0), (1200.0, 0), (1200.1, 1), (1300.0, 1)],
+    [(1799.9, 0), (1800.0, 0), (1800.1, 1), (1900.0, 1)],
 )
 def test_budget_sums_segments_and_overhead(
     runner,
@@ -347,7 +347,7 @@ def test_success_without_required_test_results_fails(runner, tmp_path):
 
 
 def test_budget_includes_work_between_commands(runner, tmp_path, monkeypatch):
-    ticks = iter([0, 100, 600, 700, 1200, 1250])
+    ticks = iter([0, 100, 900, 1000, 1800, 1850])
     monkeypatch.setattr(runner.time, "perf_counter", lambda: next(ticks))
     monkeypatch.setattr(
         runner.subprocess,
@@ -359,8 +359,8 @@ def test_budget_includes_work_between_commands(runner, tmp_path, monkeypatch):
     ]
     assert runner.run_segments(segments, tmp_path) != 0
     summary = json.loads((tmp_path / "summary.json").read_text())
-    assert sum(s["wall_seconds"] for s in summary["segment_results"]) == 1000
-    assert summary["wall_seconds"] == 1250
+    assert sum(s["wall_seconds"] for s in summary["segment_results"]) == 1600
+    assert summary["wall_seconds"] == 1850
 
 
 @pytest.fixture
@@ -372,7 +372,7 @@ def policy_document(tmp_path):
         "schema_version": 1,
         "native_reference_validated": True,
         "representative": {"os": "ubuntu-latest", "python": "3.13"},
-        "budget_seconds": 1200,
+        "budget_seconds": 1800,
         "matrix_profiles": [
             {
                 "tier": "unit",
@@ -538,9 +538,9 @@ def test_coverage_identity_requires_matching_successful_producer(
 @pytest.mark.parametrize(
     "elapsed, outcome, expected",
     [
-        (1199.9, "success", 0),
-        (1200, "success", 0),
-        (1200.1, "success", 1),
+        (1799.9, "success", 0),
+        (1800, "success", 0),
+        (1800.1, "success", 1),
         (1, "failure", 1),
         (1, "skipped", 1),
     ],
@@ -781,21 +781,19 @@ def test_candidate_policy_requires_explicit_diagnostic_mode(
         runner.load_policy(path, tmp_path)
 
 
-def test_slow_matrix_budget_requires_explicit_evidence(
+@pytest.mark.parametrize("invalid_budget", [1200, 1801])
+def test_matrix_budget_cannot_override_approved_limit(
     runner,
     tmp_path,
     policy_document,
+    invalid_budget,
 ):
     profile = policy_document["matrix_profiles"][0]
     profile["budget_seconds"] = 1800
     path = tmp_path / "policy.json"
     path.write_text(json.dumps(policy_document))
-    with pytest.raises(ValueError, match="budget evidence"):
-        runner.load_policy(path, tmp_path)
-    profile["budget_evidence"] = "Measured full reference: 3332 seconds"
-    path.write_text(json.dumps(policy_document))
     assert runner.load_policy(path, tmp_path) == policy_document
-    profile["budget_seconds"] = 1801
+    profile["budget_seconds"] = invalid_budget
     path.write_text(json.dumps(policy_document))
     with pytest.raises(ValueError, match="budget"):
         runner.load_policy(path, tmp_path)

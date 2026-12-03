@@ -33,9 +33,9 @@ on:
         type: string
         default: '3.13'
       budget_seconds:
-        description: 'Actual test execution budget; P1 may use 1800'
+        description: 'Actual test execution budget; approved limit 1800'
         type: number
-        default: 1200
+        default: 1800
       coverage_core:
         description: 'Verified coverage collection core'
         type: string

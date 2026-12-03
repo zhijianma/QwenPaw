@@ -36,8 +36,8 @@ def load_policy(path, root, *, allow_unverified=False):
     policy = json.loads(path.read_text(encoding="utf-8"))
     if policy.get("schema_version") != 1:
         raise ValueError("Unsupported execution policy schema")
-    if policy.get("budget_seconds") != 1200:
-        raise ValueError("The matrix budget must remain 1200 seconds")
+    if policy.get("budget_seconds") != 1800:
+        raise ValueError("The matrix budget must remain 1800 seconds")
     if policy.get("representative") != {
         "os": "ubuntu-latest",
         "python": "3.13",
@@ -62,10 +62,8 @@ def load_policy(path, root, *, allow_unverified=False):
         ):
             raise ValueError(f"Unsupported matrix profile: {identity}")
         budget = profile.get("budget_seconds", policy["budget_seconds"])
-        if budget not in (1200, 1800):
+        if budget != 1800:
             raise ValueError("Unsupported matrix budget")
-        if budget == 1800 and not profile.get("budget_evidence"):
-            raise ValueError("Missing slow matrix budget evidence")
         if profile["workers"] not in (1, 2, 4, "auto"):
             raise ValueError("Unsupported worker setting")
         if (
@@ -614,7 +612,7 @@ def start_timer(artifact_dir, metadata):
     )
 
 
-def finish_timer(artifact_dir, test_outcome, budget_seconds=1200.0):
+def finish_timer(artifact_dir, test_outcome, budget_seconds=1800.0):
     """Finish after service teardown, preserving skipped or failed stages."""
     artifact_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -649,7 +647,7 @@ def finish_timer(artifact_dir, test_outcome, budget_seconds=1200.0):
 def run_segments(
     segments: list[Segment],
     artifact_dir: Path,
-    budget_seconds: float = 1200.0,
+    budget_seconds: float = 1800.0,
     *,
     enforce_budget: bool = True,
     metadata: dict | None = None,
@@ -769,8 +767,8 @@ def main(argv=None):
     parser.add_argument(
         "--budget-seconds",
         type=int,
-        choices=[1200, 1800],
-        default=1200,
+        choices=[1800],
+        default=1800,
     )
     parser.add_argument("--selection", default="")
     parser.add_argument("--policy", type=Path)
