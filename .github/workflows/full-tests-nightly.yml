@@ -170,6 +170,9 @@ jobs:
             python -m scripts.ci_test_matrix --tier unit \
               --os "${{ matrix.os }}" --core ctrace --diagnostic \
               --output artifacts/test-performance/unit tests/unit
+            python -m scripts.ci_test_matrix --tier unit \
+              --os "${{ matrix.os }}" --phase source-map \
+              --output artifacts/test-performance/unit
             exit $?
           fi
           DIAGNOSTIC=""
@@ -207,7 +210,7 @@ jobs:
           if-no-files-found: error
 
   contract-tests:
-    if: (inputs.diagnostic == 'none' || inputs.diagnostic == 'selected' || !inputs.diagnostic)
+    if: inputs.diagnostic != 'sample'
     name: Contract Tests - py${{ matrix.python-version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -282,6 +285,15 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.contract
         run: |
+          if [ "${{ inputs.diagnostic }}" = "reference" ]; then
+            python -m scripts.ci_test_matrix --tier contract \
+              --os "${{ matrix.os }}" --core ctrace --diagnostic \
+              --output artifacts/test-performance/contract tests/contract
+            python -m scripts.ci_test_matrix --tier contract \
+              --os "${{ matrix.os }}" --phase source-map \
+              --output artifacts/test-performance/contract
+            exit $?
+          fi
           DIAGNOSTIC=""
           if [ "${{ inputs.diagnostic }}" = "selected" ]; then
             DIAGNOSTIC="--diagnostic"
@@ -410,6 +422,9 @@ jobs:
               --os "${{ matrix.os }}" --core ctrace --workers auto \
               --diagnostic --output artifacts/test-performance/integration \
               tests/integration
+            python -m scripts.ci_test_matrix --tier integration \
+              --os "${{ matrix.os }}" --phase source-map \
+              --output artifacts/test-performance/integration
             exit $?
           fi
           DIAGNOSTIC=""
