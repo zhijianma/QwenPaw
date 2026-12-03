@@ -23,24 +23,24 @@
 ### Task 1: Bound fork test work and verify cleanup
 **Files:** tests/integration/test_fork_project_paths.py; existing tests/unit/test_integration_timeout_config.py only if fixture regression needs extension.
 **Interfaces:** Existing MockLLMHandler.force_tool_call_user_marker; POST /api/console/chat/task, GET /api/console/chat/task/{task_id}, POST /api/console/chat/stop?chat_id=...; existing coverage _shutdown_app remains unchanged.
-- [ ] Strengthen existing spawn test to require finished with actual fork success evidence; run original ungated setup and record failure before fixing.
-- [ ] Use a parent-only marker, reset mock fields reliably, and explicitly stop/drain this scenario's work on failure. Inspect actual task/fork response schema before asserting outcome. Do not accept running as success.
-- [ ] Run the six-node module with subprocess coverage and original cleanup limits; run existing cleanup integrity unit tests. Expected: all pass, no forced app shutdown or missing parent data.
-- [ ] Inject failure after submission in a temporary probe and verify the same module-owned process exits gracefully; remove probe after evidence capture.
-- [ ] Review diff and commit verified test-only fix. Windows verification remains required in Task 5.
+- [x] Strengthen existing spawn test to require finished with actual fork success evidence; run original ungated setup and record failure before fixing.
+- [x] Use a parent-only marker, reset mock fields reliably, and explicitly stop/drain this scenario's work on failure. Inspect actual task/fork response schema before asserting outcome. Do not accept running as success.
+- [x] Run the six-node module with subprocess coverage and original cleanup limits; run existing cleanup integrity unit tests. Expected: all pass, no forced app shutdown or missing parent data.
+- [x] Inject failure after submission in a temporary probe and verify the same module-owned process exits gracefully; remove probe after evidence capture.
+- [x] Review diff and commit verified test-only fix. Windows verification remains required in Task 5.
 
 ### Task 2: Apply the approved universal execution budget
 **Files:** scripts/ci_test_matrix.py; .github/ci/test-execution-policy.json; .github/workflows/full-tests-nightly.yml; .github/workflows/_e2e-job.yml; tests/unit/scripts/test_ci_test_matrix.py.
 **Interfaces:** budget_seconds=1800, unchanged timer interval and worker profiles.
-- [ ] Update existing policy acceptance test to require the approved 1800 default; observe failure with current 1200-only validator.
-- [ ] Change default/profile/workflow execution budgets consistently to 1800, preserving budget failure behavior and coverage guards. Do not change app fixture waits or command-specific waits.
-- [ ] Run tests/unit/scripts/test_ci_test_matrix.py and inspect all relevant budget call sites. Expected: 1800 accepted, 1801 actual seconds fails, diagnostic failure remains failure, workers unchanged.
-- [ ] Commit after applicable checks.
+- [x] Update existing policy acceptance test to require the approved 1800 default; observe failure with current 1200-only validator.
+- [x] Change default/profile/workflow execution budgets consistently to 1800, preserving budget failure behavior and coverage guards. Do not change app fixture waits or command-specific waits.
+- [x] Run tests/unit/scripts/test_ci_test_matrix.py and inspect all relevant budget call sites. Expected: 1800 accepted, 1801 actual seconds fails, diagnostic failure remains failure, workers unchanged.
+- [x] Commit after applicable checks.
 
 ### Task 3: Obtain evidence and resolve the native gate
 **Files:** .github/ci/test-execution-policy.json; evidence under tests/audit and tmp/test-round3-20261203; scripts/ci_test_matrix.py only for demonstrated evidence-validation defects with existing regression tests first.
 **Interfaces:** per-profile required_native_lines maps validated against exact coverage source, source hash, reference and candidate provenance.
-- [ ] Inventory existing local/raw artifacts and map missing Windows reference, macOS candidate, contract reference and executable-source evidence.
+- [x] Inventory existing local/raw artifacts and map missing Windows reference, macOS candidate, contract reference and executable-source evidence.
 - [ ] Obtain missing native evidence on the exact source with original workers, preserving complete node manifests; no candidate-only circular reference. Use existing reference workflow when sufficient; any targeted diagnostic configuration must retain clear reference scope and SHA.
 - [ ] Verify capability and lock contention obligations plus shared-line native semantics. Assign every obligation to its actual tier/source.
 - [ ] Populate required maps and only trim demonstrably generic collection. All functional nodes remain. Enable validated only after reference/candidate evidence passes; otherwise record exact unresolved gap and continue independent work.
@@ -49,11 +49,11 @@
 ### Task 4: Measured test preparation reduction
 **Files:** tests/unit/plugins/test_manifest_dependencies.py; tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py; tests/audit score and removal ledgers; temporary diagnostics under tmp/test-round3-20261203.
 **Interfaces:** existing node IDs mapped to retained input/assertion owners; no production dependency scan mocks.
-- [ ] Delete only the confirmed sdk=False duplicate of test_both_constraints_apply_when_same_package_is_declared_twice, preserving True's complete input/assertions; record Windows 0.072-second baseline, not promised savings.
+- [x] Delete only the confirmed sdk=False duplicate of test_both_constraints_apply_when_same_package_is_declared_twice, preserving True's complete input/assertions; record Windows 0.072-second baseline, not promised savings.
 - [ ] Profile top Windows files on matched runner/dependency/core/node settings, alternating none/ctrace at least three rounds for targeted samples. Capture setup/call/teardown and subprocess costs separately.
-- [ ] Test whether the nine MCP namespace cases can retain all assertions and independent driver cleanup while reducing unrelated host preparation. Reject consolidation if boundary isolation changes. Use existing tests, not duplicate implementation tests.
-- [ ] Apply only demonstrated unrelated preparation reductions; run full affected files and negative tripwires. Expected: retained contracts pass and measured reduction is positive; no speculative production changes.
-- [ ] Update reviewed scores, precise owners, measured vs estimated timing and commit.
+- [x] Test whether the nine MCP namespace cases can retain all assertions and independent driver cleanup while reducing unrelated host preparation. Reject consolidation if boundary isolation changes. Use existing tests, not duplicate implementation tests.
+- [x] Apply only demonstrated unrelated preparation reductions; run full affected files and negative tripwires. Expected: retained contracts pass and measured reduction is positive; no speculative production changes.
+- [x] Update reviewed scores, precise owners, measured vs estimated timing and commit.
 
 ### Task 5: Review, native verification and final acceptance
 **Files:** docs/superpowers/reviews; tests/audit status and timing evidence; no additional production changes.
