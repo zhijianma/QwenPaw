@@ -162,6 +162,14 @@ jobs:
               -m pytest -p scripts.ci_test_matrix --no-cov -q \
               --junitxml=artifacts/test-performance/unit/profile/junit.xml \
               "${SAMPLE_TESTS[@]}"
+            mkdir -p artifacts/test-performance/unit/profile-full-collection
+            SAMPLE_FILTER='(test_shared_change_ignores_disjoint_inactive_runtime and True) or test_manifest_dependency_installs_offline_wheel_in_isolated_python or test_native_wire_request_and_response_match_host or test_tool_namespace_starts_with_letter'
+            QWENPAW_TEST_ARTIFACT_DIR=artifacts/test-performance/unit/profile-full-collection \
+              python -m cProfile \
+              -o artifacts/test-performance/unit/profile-full-collection.pstats \
+              -m pytest -p scripts.ci_test_matrix --no-cov -q \
+              --junitxml=artifacts/test-performance/unit/profile-full-collection/junit.xml \
+              tests/unit -k "$SAMPLE_FILTER"
             exit $?
           fi
           if [ "${{ inputs.diagnostic }}" = "reference" ]; then
