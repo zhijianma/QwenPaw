@@ -140,30 +140,28 @@ jobs:
           COVERAGE_FILE: .coverage.unit
         run: |
           if [ "${{ inputs.diagnostic }}" = "sample" ]; then
-            if [ "${{ inputs.diagnostic }}" = "sample" ] && [ "${{ matrix.os }}" != "ubuntu-latest" ]; then
+            if [ "${{ matrix.os }}" != "windows-latest" ]; then
               exit 0
             fi
-            if [ "${{ inputs.diagnostic }}" = "sample" ]; then
-              python -m pip install "numpy==2.4.6" "pyee==13.0.1" \
-                "networkx==3.6.1" "setuptools==81.0.0"
-              python -m pip check
-              python -m scripts.ci_test_matrix --tier unit \
-                --os "${{ matrix.os }}" --phase source-map \
-                --output artifacts/test-performance/unit
-            fi
+            SAMPLE_TESTS=(
+              'tests/unit/plugins/test_plugin_process.py::test_shared_change_ignores_disjoint_inactive_runtime[True]'
+              'tests/unit/plugins/test_manifest_dependencies.py::test_manifest_dependency_installs_offline_wheel_in_isolated_python'
+              'tests/unit/plugins/test_sdk_native_provider_contract.py::test_native_wire_request_and_response_match_host'
+              'tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter'
+            )
+            python -m scripts.ci_test_matrix --tier unit \
+              --os "${{ matrix.os }}" --phase source-map \
+              --output artifacts/test-performance/unit
             python -m scripts.ci_test_matrix --tier unit \
               --os "${{ matrix.os }}" --diagnostic --benchmark --core ctrace \
-              --output artifacts/test-performance/unit \
-              tests/unit/agents/tools/test_run_tool_batch_engine.py \
-              tests/unit/workspace/test_prompt.py \
-              tests/unit/security/tool_guard/test_engine.py \
-              tests/unit/agents/test_prompt_sections.py \
-              tests/unit/channels/test_channel_host.py::test_failed_worker_update_restores_usable_source_and_config \
-              tests/unit/channels/test_channel_host.py::test_preparation_cancellation_retains_custody_and_rejects_changed_source \
-              tests/unit/plugins/test_plugin_process.py::test_shared_upgrade_replaces_provider_or_restores_exact_old_tree \
-              tests/unit/plugins/test_plugin_process.py::test_cancelled_payload_write_retains_cleanup_until_retry \
-              tests/unit/cli/test_shutdown_deadline_integration.py \
-              tests/unit/agents/acp/test_acp_service.py
+              --output artifacts/test-performance/unit "${SAMPLE_TESTS[@]}"
+            mkdir -p artifacts/test-performance/unit/profile
+            QWENPAW_TEST_ARTIFACT_DIR=artifacts/test-performance/unit/profile \
+              python -m cProfile \
+              -o artifacts/test-performance/unit/profile.pstats \
+              -m pytest -p scripts.ci_test_matrix --no-cov -q \
+              --junitxml=artifacts/test-performance/unit/profile/junit.xml \
+              "${SAMPLE_TESTS[@]}"
             exit $?
           fi
           if [ "${{ inputs.diagnostic }}" = "reference" ]; then
@@ -185,7 +183,7 @@ jobs:
             --output artifacts/test-performance/unit tests/unit
 
       - name: Upload unit execution timing
-        if: always() && (inputs.diagnostic != 'sample' || matrix.os == 'ubuntu-latest')
+        if: always() && (inputs.diagnostic != 'sample' || matrix.os == 'windows-latest')
         uses: actions/upload-artifact@v4
         with:
           name: test-performance-unit-${{ matrix.os }}-py${{ matrix.python-version }}
