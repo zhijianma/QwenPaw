@@ -82,6 +82,7 @@ async def test_tool_namespace_starts_with_letter(
     for index, (display_name, fallback, expected) in enumerate(cases):
         directory = tmp_path / str(index)
         directory.mkdir()
+        previous_managers = len(mcp_runtime_host.test_driver_managers)
         try:
             capabilities = await discover(
                 mcp_runtime_host,
@@ -94,7 +95,10 @@ async def test_tool_namespace_starts_with_letter(
             assert len(capabilities) == 1, capabilities
             assert capabilities[0].exposure.namespace == expected, display_name
         finally:
-            await mcp_runtime_host.test_driver_managers[-1].shutdown_all()
+            for manager in mcp_runtime_host.test_driver_managers[
+                previous_managers:
+            ]:
+                await manager.shutdown_all()
         assert all(
             not client.is_connected for client in FakeStdIOClient.instances
         )
