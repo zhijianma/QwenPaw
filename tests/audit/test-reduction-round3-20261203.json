@@ -1,0 +1,145 @@
+{
+  "baseline": "44991f5be2df4c266c528ee75ca42c9abecc5910",
+  "old_active": 20497,
+  "new_active": 20489,
+  "net_test_reduction": 9,
+  "budget_regression_net_addition": 1,
+  "core_inputs_removed": 0,
+  "mapping": [
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[----fallback-tool_---]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[--driver-tool_-driver]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[-123-MCP-fallback-tool_-123-MCP]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[-MCP-fallback-tool_-MCP]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[...-client.with.dot-client_with_dot]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[123-fallback-tool_123]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[123MCP-fallback-tool_123MCP]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[MCP-fallback-MCP]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter[_MCP-fallback-tool__MCP]",
+      "successor_nodeids": [
+        "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::test_tool_namespace_starts_with_letter"
+      ],
+      "disposition": "合并准备；保留全部9组输入和断言；独立driver目录与逐组关闭"
+    },
+    {
+      "old_nodeid": "tests/unit/plugins/test_manifest_dependencies.py::test_both_constraints_apply_when_same_package_is_declared_twice[False]",
+      "successor_nodeids": [
+        "tests/unit/plugins/test_manifest_dependencies.py::test_both_constraints_apply_when_same_package_is_declared_twice[True]"
+      ],
+      "disposition": "删除sdk字段不参与调用路径的等价参数"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1199.9-0]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1799.9-0]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1200.0-0]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1800.0-0]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1200.1-1]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1800.1-1]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1300.0-1]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_budget_sums_segments_and_overhead[1900.0-1]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1199.9-success-0]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1799.9-success-0]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1200-success-0]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1800-success-0]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1200.1-success-1]",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_multi_step_timer_includes_service_and_flush[1800.1-success-1]"
+      ],
+      "disposition": "统一1800秒后保留小于/等于/超过边界；不是精简收益"
+    },
+    {
+      "old_nodeid": "tests/unit/scripts/test_ci_test_matrix.py::test_slow_matrix_budget_requires_explicit_evidence",
+      "successor_nodeids": [
+        "tests/unit/scripts/test_ci_test_matrix.py::test_matrix_budget_cannot_override_approved_limit[1200]",
+        "tests/unit/scripts/test_ci_test_matrix.py::test_matrix_budget_cannot_override_approved_limit[1801]"
+      ],
+      "disposition": "用户统一30分钟后旧例外凭证契约退役；改验统一上限不可覆盖"
+    }
+  ],
+  "validation": {
+    "mcp_before": "13 passed in 13.11s",
+    "mcp_after": "5 passed in 7.12s; all original 9 namespace inputs retained",
+    "mcp_negative": "9 intentional failures, one namespace fault per original input",
+    "manifest": "82 passed in 79.50s",
+    "budget": "75 passed in 7.12s",
+    "fork": "32 passed in 35.98s; includes 6 integration nodes with subprocess coverage"
+  }
+}

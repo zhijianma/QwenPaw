@@ -4,8 +4,6 @@
 
 import re
 
-import pytest
-
 from qwenpaw.drivers.capabilities import parse_capability_id
 from qwenpaw.drivers.contracts import DriverCard
 from tests.integration.driver_mcp_fakes import (
@@ -65,9 +63,12 @@ async def test_sanitize_tool_name(
     )
 
 
-@pytest.mark.parametrize(
-    ("display_name", "fallback", "expected"),
-    [
+async def test_tool_namespace_starts_with_letter(
+    tmp_path,
+    monkeypatch,
+    mcp_runtime_host,
+) -> None:
+    cases = [
         ("MCP", "fallback", "MCP"),
         ("-MCP", "fallback", "tool_-MCP"),
         ("123MCP", "fallback", "tool_123MCP"),
@@ -77,27 +78,26 @@ async def test_sanitize_tool_name(
         ("---", "fallback", "tool_---"),
         ("", "-driver", "tool_-driver"),
         ("...", "client.with.dot", "client_with_dot"),
-    ],
-)
-async def test_tool_namespace_starts_with_letter(
-    display_name: str,
-    fallback: str,
-    expected: str,
-    tmp_path,
-    monkeypatch,
-    mcp_runtime_host,
-) -> None:
-    capability = (
-        await discover(
-            mcp_runtime_host,
-            tmp_path,
-            monkeypatch,
-            fallback,
-            ["echo"],
-            display_name,
+    ]
+    for index, (display_name, fallback, expected) in enumerate(cases):
+        directory = tmp_path / str(index)
+        directory.mkdir()
+        try:
+            capabilities = await discover(
+                mcp_runtime_host,
+                directory,
+                monkeypatch,
+                fallback,
+                ["echo"],
+                display_name,
+            )
+            assert len(capabilities) == 1, capabilities
+            assert capabilities[0].exposure.namespace == expected, display_name
+        finally:
+            await mcp_runtime_host.test_driver_managers[-1].shutdown_all()
+        assert all(
+            not client.is_connected for client in FakeStdIOClient.instances
         )
-    )[0]
-    assert capability.exposure.namespace == expected
 
 
 async def test_mcp_capability_sanitizes_only_exposed_tool_name(

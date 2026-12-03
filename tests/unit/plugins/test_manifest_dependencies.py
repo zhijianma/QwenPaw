@@ -1230,7 +1230,7 @@ async def test_manifest_unsupported_syntax_is_not_silently_ignored(
     assert installer == []
 
 
-@pytest.mark.parametrize("sdk", [False, True])
+@pytest.mark.parametrize("sdk", [True])
 async def test_both_constraints_apply_when_same_package_is_declared_twice(
     tmp_path,
     installer,
