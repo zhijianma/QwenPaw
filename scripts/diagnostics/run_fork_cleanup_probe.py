@@ -48,3 +48,42 @@ assert (output / ".coverage").stat().st_size > 0
     encoding="utf-8",
 )
 print("Expected failure preserved; native cleanup and coverage flush passed")
+
+samples = [
+    "tests/unit/plugins/test_plugin_process.py::"
+    "test_shared_change_ignores_disjoint_inactive_runtime[True]",
+    "tests/unit/plugins/test_manifest_dependencies.py::"
+    "test_manifest_dependency_installs_offline_wheel_in_isolated_python",
+    "tests/unit/plugins/test_sdk_native_provider_contract.py::"
+    "test_native_wire_request_and_response_match_host",
+    "tests/unit/drivers/handlers/test_mcp_tool_name_sanitize.py::"
+    "test_tool_namespace_starts_with_letter",
+]
+sample_filter = (
+    "(test_shared_change_ignores_disjoint_inactive_runtime and True) or "
+    "test_manifest_dependency_installs_offline_wheel_in_isolated_python or "
+    "test_native_wire_request_and_response_match_host or "
+    "test_tool_namespace_starts_with_letter"
+)
+for scope, files in (
+    ("isolated", samples),
+    ("full-collection", ["tests/unit", "-k", sample_filter]),
+):
+    directory = output / scope
+    observed = make_pytest_segment(
+        files,
+        "unit",
+        directory,
+        core="none",
+        workers=1,
+    )
+    observed.argv[3:3] = ["-p", "scripts.diagnostics.host_observation_probe"]
+    assert (
+        run_segments(
+            [observed],
+            directory,
+            enforce_budget=False,
+            metadata={"diagnostic_worker_observation": True},
+        )
+        == 0
+    )
