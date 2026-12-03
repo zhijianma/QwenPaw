@@ -59,13 +59,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.13"]
-        os: [ubuntu-latest]
-        include:
-          - os: macos-latest
-            python-version: "3.11"
-          - os: windows-latest
-            python-version: "3.11"
+        include: >-
+          ${{ fromJSON(inputs.diagnostic == 'sample' &&
+          '[{"os":"windows-latest","python-version":"3.11"}]' ||
+          '[{"os":"ubuntu-latest","python-version":"3.11"},
+          {"os":"ubuntu-latest","python-version":"3.13"},
+          {"os":"macos-latest","python-version":"3.11"},
+          {"os":"windows-latest","python-version":"3.11"}]') }}
 
     steps:
       - uses: actions/checkout@v4
