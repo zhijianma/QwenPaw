@@ -15,6 +15,7 @@ Covers the highest-value flows:
 from __future__ import annotations
 
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -56,6 +57,21 @@ from qwenpaw.config.config import (
     ToolsConfig,
     BuiltinToolConfig,
 )
+
+
+@contextmanager
+def _patch_configs(fake_config, agent_config):
+    with (
+        patch(
+            "qwenpaw.app.routers.agents.load_config",
+            return_value=fake_config,
+        ),
+        patch(
+            "qwenpaw.app.routers.agents.load_agent_config",
+            return_value=agent_config,
+        ),
+    ):
+        yield
 
 
 def _ref(agent_id: str, *, enabled: bool = True) -> AgentProfileRef:
@@ -437,14 +453,7 @@ def test_update_agent_returns_merged_config(client, fake_config):
         )
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=existing,
-        ),
+        _patch_configs(fake_config, existing),
         patch(
             "qwenpaw.app.routers.agents.update_agent_config_async",
             new_callable=AsyncMock,
@@ -656,16 +665,7 @@ def test_rebuild_memory_index_rejects_concurrent_run(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.post("/api/agents/bot/memory/reindex")
 
     assert response.status_code == 409
@@ -692,16 +692,7 @@ def test_rebuild_memory_index_rejects_disabled_embedding(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.post(
             "/api/agents/bot/memory/reindex?scope=embedding",
         )
@@ -727,16 +718,7 @@ def test_rebuild_all_rejects_disabled_embedding(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.post("/api/agents/bot/memory/reindex")
 
     assert response.status_code == 409
@@ -764,14 +746,7 @@ def test_undo_pending_embedding_reindex_restores_indexed_config(
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=profile,
-        ),
+        _patch_configs(fake_config, profile),
         patch("qwenpaw.app.routers.agents.schedule_agent_reload"),
     ):
         response = client.post("/api/agents/bot/memory/reindex/undo")
@@ -797,16 +772,7 @@ def test_undo_rejects_concurrent_reindex(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.post("/api/agents/bot/memory/reindex/undo")
 
     assert response.status_code == 409
@@ -881,16 +847,7 @@ def test_get_memory_runtime_status_does_not_run_a_reme_job(
         memory_manager=memory_manager,
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/runtime-status")
 
     assert response.status_code == 200
@@ -945,16 +902,7 @@ def test_get_memory_status_returns_structured_reme_metrics(
         memory_manager=memory_manager,
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/status")
 
     assert response.status_code == 200
@@ -982,16 +930,7 @@ def test_get_memory_status_rejects_invalid_payload(
         memory_manager=memory_manager,
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/status")
 
     assert response.status_code == 500
@@ -1009,16 +948,7 @@ def test_get_memory_status_does_not_start_an_unloaded_agent(
     manager_mock.get_loaded_agent.return_value = None
     manager_mock.get_agent = AsyncMock()
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/status")
 
     assert response.status_code == 503
@@ -1043,16 +973,7 @@ def test_get_memory_status_returns_503_while_reme_dependency_is_starting(
         memory_manager=memory_manager,
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/status")
 
     assert response.status_code == 503
@@ -1076,14 +997,7 @@ def test_get_memory_status_does_not_mask_unexpected_runtime_error(
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
+        _patch_configs(fake_config, agent_config),
         pytest.raises(RuntimeError, match="unexpected failure"),
     ):
         client.get("/api/agents/bot/memory/status")
@@ -1284,16 +1198,7 @@ def test_get_memory_graph_returns_reme_snapshot(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/graph")
 
     assert response.status_code == 200
@@ -1404,16 +1309,7 @@ def test_get_memory_graph_maps_nested_memory_roots(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/graph")
 
     assert response.status_code == 200
@@ -1436,16 +1332,7 @@ def test_get_memory_graph_reports_unavailable_reme(
         return_value=MagicMock(memory_manager=memory_manager),
     )
 
-    with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=agent_config,
-        ),
-    ):
+    with _patch_configs(fake_config, agent_config):
         response = client.get("/api/agents/bot/memory/graph")
 
     assert response.status_code == 503
@@ -1888,14 +1775,7 @@ def test_copy_agent_defaults_reset_channels_and_schedules_startup(
         saved["config"] = AgentProfileConfig.model_validate(payload)
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=source_cfg,
-        ),
+        _patch_configs(fake_config, source_cfg),
         patch(
             "qwenpaw.services.agent_setup.mutate_config",
             side_effect=_root_transaction(fake_config),
@@ -1986,14 +1866,7 @@ def test_copy_agent_copies_skills_and_jobs_when_requested(
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=source_cfg,
-        ),
+        _patch_configs(fake_config, source_cfg),
         patch(
             "qwenpaw.services.agent_setup.mutate_config",
             side_effect=_root_transaction(fake_config),
@@ -2082,14 +1955,7 @@ async def test_copy_agent_skips_startup_without_http_request(
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.agents.load_config",
-            return_value=fake_config,
-        ),
-        patch(
-            "qwenpaw.app.routers.agents.load_agent_config",
-            return_value=source_cfg,
-        ),
+        _patch_configs(fake_config, source_cfg),
         patch(
             "qwenpaw.services.agent_setup.mutate_config",
             side_effect=_root_transaction(fake_config),

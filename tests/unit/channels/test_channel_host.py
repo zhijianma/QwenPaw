@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import threading
+import zipfile
 
 import psutil
 import pytest
@@ -30,6 +31,42 @@ from tests.channel_support.host import (
 )
 from tests.channel_support.process import alive, eventually
 from qwenpaw.utils.logging import add_project_file_handler
+
+from ..plugins.sdk_dependency_fixture import worker_runtime
+
+
+async def _isolate_worker(host):
+    """Audit a real worker environment without unrelated developer packages."""
+    from qwenpaw.utils.runtime_environment import CERTIFI_REQUIREMENT
+
+    python, library = await asyncio.to_thread(
+        worker_runtime,
+        host.root,
+        include_certifi=False,
+    )
+    # Keep host constraints and protected providers outside the writable site.
+    protected = host.root / "host-site"
+    with zipfile.ZipFile(local_certifi_wheel(host.root / "core")) as wheel:
+        wheel.extractall(protected)
+    runtime = host.registry.channel_runtime
+    version = runtime.qwenpaw_version
+    info = protected / f"qwenpaw-{version}.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: qwenpaw\nVersion: {version}\n"
+        f"Requires-Dist: {CERTIFI_REQUIREMENT}\n",
+        encoding="utf-8",
+    )
+    (info / "RECORD").write_text(
+        f"{info.name}/METADATA,,\n{info.name}/RECORD,,\n",
+        encoding="utf-8",
+    )
+    host.registry.channel_runtime = replace(
+        runtime,
+        python_executable=python,
+        # Probe reuse requires observing the worker's own site as well.
+        dependency_paths=(*runtime.dependency_paths, protected, Path(library)),
+    )
 
 
 def _runtime_identity():
@@ -206,6 +243,7 @@ def static_channel_guard(host, monkeypatch):
     "installed_version,host_only",
     [(None, False), ("0.9", False), ("1.0", False), ("1.0", True)],
 )
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_named_channel_dependencies_keep_public_registration_light(
     host,
     monkeypatch,
@@ -214,7 +252,6 @@ async def test_named_channel_dependencies_keep_public_registration_light(
     host_only,
 ):
     """Static discovery imports nothing; registration leaves the driver cold."""
-    import zipfile
     from qwenpaw.app.channels.catalog import get_configurable_channel_catalog
     from qwenpaw.plugins.architecture import PluginManifest
     from qwenpaw.plugins.execution.process import ProcessError
@@ -681,8 +718,6 @@ async def test_channel_update_keeps_disabled_intent(
     )
     source = "bundled:" + KEY
     if transport == "https":
-        import zipfile
-
         source = "https://download.qwenpaw.agentscope.io/feishu-2.0.0.zip"
 
         async def download(url, destination):
@@ -719,6 +754,7 @@ async def test_channel_update_keeps_disabled_intent(
     [(False, "selected"), (True, None), (True, "unselected")],
 )
 @pytest.mark.parametrize("public_entry", [False, True])
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_channel_catalog_admission_preserves_config_without_runtime(
     host,
     monkeypatch,
@@ -1369,7 +1405,6 @@ async def test_channel_preflight_rechecks_metadata_read_during_probe(
     monkeypatch,
     change,
 ):
-    import zipfile
     from contextlib import nullcontext
     from qwenpaw.app.channels.process_supervisor import ChannelProcess
     from qwenpaw.plugins.dependency_gate import SharedDependencyError
@@ -1682,6 +1717,7 @@ async def test_local_install_enable_uses_installed_code_and_offline_dependency(
     from qwenpaw.plugins.settings import persist_plugin_settings
     from qwenpaw.plugins.loader import PluginLoader
 
+    await _isolate_worker(host)
     ws = await host.workspace("first", use_sdk=True)
     source = host.artifact(sdk=True)
     wheels = local_wheel(host.root / "wheels")
@@ -1725,7 +1761,6 @@ async def test_app_registers_public_tools_before_loading_their_sdk(
     host,
     monkeypatch,
 ):
-    import zipfile
     from qwenpaw.agents import tools
 
     ws = await host.workspace("tool-only", enabled=False)
@@ -1758,7 +1793,11 @@ async def test_app_registers_public_tools_before_loading_their_sdk(
         assert sys.modules["sample_shared_sdk"] is sdk
         assert len(rows(events, "call-closed")) == 2
 
-        await host.loader.lifecycle.update_config(KEY, {"custom": "updated"})
+        update = await host.loader.lifecycle.update_config(
+            KEY,
+            {"custom": "updated"},
+        )
+        assert update.ok, update.errors
         assert await call_public_tool(host, ws) == "1.0.0:updated"
         assert (KEY, "status") in host.registry.cli_contributions
         assert not rows(host.ledger, "connected")
@@ -1973,11 +2012,11 @@ async def test_update_replaces_worker_and_preserves_data(
     monkeypatch,
     dependency_change,
 ):
+    if dependency_change:
+        await _isolate_worker(host)
     ws = await host.workspace("updating", use_sdk=dependency_change)
     first = host.artifact(sdk=dependency_change)
     if dependency_change:
-        import zipfile
-
         old_wheel = next(
             local_wheel(
                 host.root / "old-wheel",
@@ -1989,7 +2028,8 @@ async def test_update_replaces_worker_and_preserves_data(
             archive.extractall(host.site)
         (first / "requirements.txt").write_text("sample-shared-sdk==0.5\n")
     await host.loader.load_plugin_from_path(first)
-    await host.loader.lifecycle.update_config(KEY, {"custom": "keep"})
+    update = await host.loader.lifecycle.update_config(KEY, {"custom": "keep"})
+    assert update.ok, update.errors
     old, before = await host.identity(ws)
     data = ws.workspace_dir / "business.json"
     data.write_text('{"retained":true}')
@@ -2056,6 +2096,7 @@ async def test_update_replaces_worker_and_preserves_data(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("public_entry", [False, True])
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_disable_reenable_uninstall_reaps_only_owned_resources(
     host,
     public_entry,
@@ -2249,6 +2290,7 @@ async def test_connection_failure_logs_actual_state_without_changing_refusal(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("public_entry", [False, True])
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_failed_worker_update_restores_usable_source_and_config(
     host,
     public_entry,

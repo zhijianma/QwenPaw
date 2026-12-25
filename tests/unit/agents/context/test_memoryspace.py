@@ -8,6 +8,7 @@ the SQLite-authorizer contract plus the recall ``scope`` semantics.
 """
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -58,6 +59,14 @@ def history_db(tmp_path: Path) -> Path:
     )
     h.close()
     return tmp_path / "history.db"
+
+
+def _current_space(tmp_path: Path) -> MemorySpace:
+    return MemorySpace(
+        history_db_path=tmp_path / "history.db",
+        session_id="current",
+        agent_id="ag1",
+    )
 
 
 @pytest.fixture
@@ -389,13 +398,7 @@ def test_search_cjk_substring_returns_complete_turn(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         hits = space.search("紫水晶河马", session_id="archive", k=10)
         legacy_hits = space.search(
             "紫水晶河马",
@@ -403,8 +406,6 @@ def test_search_cjk_substring_returns_complete_turn(tmp_path: Path):
             k=10,
             include_turn=False,
         )
-    finally:
-        space.close()
 
     assert len(hits) == 1
     assert hits[0]["match_seq"] == user_seq
@@ -447,20 +448,12 @@ def test_search_cjk_multiple_terms_are_and_combined(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         hits = space.search(
             "项目 截止日期",
             session_id="archive",
             k=10,
         )
-    finally:
-        space.close()
 
     assert len(hits) == 1
     assert hits[0]["match_seq"] == user_seq
@@ -494,13 +487,7 @@ def test_search_cjk_uppercase_or_matches_either_term(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         hits = space.search(
             "项目 OR 截止日期",
             session_id="archive",
@@ -512,8 +499,6 @@ def test_search_cjk_uppercase_or_matches_either_term(tmp_path: Path):
             k=10,
             include_turn=False,
         )
-    finally:
-        space.close()
 
     assert {hit["match_seq"] for hit in hits} == {
         project_seq,
@@ -547,13 +532,7 @@ def test_search_like_metacharacters_are_literal(tmp_path: Path):
             ),
         )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         underscore = space.search(
             "项目_编号",
             session_id="archive",
@@ -569,8 +548,6 @@ def test_search_like_metacharacters_are_literal(tmp_path: Path):
             session_id="archive",
             include_turn=False,
         )
-    finally:
-        space.close()
 
     assert [row["content"] for row in underscore] == ["项目_编号"]
     assert [row["content"] for row in percent] == ["项目%进度"]
@@ -686,15 +663,8 @@ def test_search_pages_until_it_finds_k_distinct_turns(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.search("needle", k=2)
-    finally:
-        space.close()
 
     turns = [row for row in rows if row["kind"] != "_notice"]
     assert len(turns) == 2
@@ -967,16 +937,8 @@ def test_search_turn_does_not_cross_session_or_agent(tmp_path: Path):
             ),
         )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         hits = space.search("needle", all_agents=True, k=10)
-    finally:
-        space.close()
 
     assert len(hits) == 3
     for hit in hits:
@@ -1194,13 +1156,7 @@ def test_search_filters_by_created_at_calendar_dates(tmp_path: Path):
             ),
         )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         exact = space.search("tasks", created_on="2024-11-05")
         date_only = space.search("", created_on="2024-11-06")
         date_range = space.search(
@@ -1210,8 +1166,6 @@ def test_search_filters_by_created_at_calendar_dates(tmp_path: Path):
         )
         space._fts_ok = False
         like = space.search("tasks", created_on="2024-11-05")
-    finally:
-        space.close()
 
     assert len(exact) == 1
     assert exact[0]["content"] == "logged 18 tasks"
@@ -1336,19 +1290,12 @@ def test_search_accepts_date_max_without_overflow(
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.search(
             "representable",
             include_turn=False,
             **kwargs,
         )
-    finally:
-        space.close()
 
     assert [row["seq"] for row in rows] == [target_seq]
 
@@ -1675,20 +1622,12 @@ def test_saved_tool_paths_accept_quoted_and_legacy_paths_with_spaces(
     legacy_file.write_text("legacy\n", encoding="utf-8")
     history = HistoryStore(tmp_path / "history.db")
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         paths = space._saved_tool_paths(
             _saved_tool_notice(quoted_file, quoted=True)
             + "\n"
             + _saved_tool_notice(legacy_file),
         )
-    finally:
-        space.close()
 
     assert paths == [quoted_file.resolve(), legacy_file.resolve()]
 
@@ -1698,13 +1637,7 @@ def test_saved_tool_paths_prefer_structured_artifact_metadata(tmp_path: Path):
     artifact.write_text("structured artifact\n", encoding="utf-8")
     history = HistoryStore(tmp_path / "history.db")
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         paths = space._saved_tool_paths(
             "preview without a legacy path notice",
             {
@@ -1715,8 +1648,6 @@ def test_saved_tool_paths_prefer_structured_artifact_metadata(tmp_path: Path):
                 },
             },
         )
-    finally:
-        space.close()
 
     assert paths == [artifact.resolve()]
 
@@ -1743,16 +1674,8 @@ def test_saved_tool_search_checks_each_multiblock_artifact(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.search("deepneedle", k=1)
-    finally:
-        space.close()
 
     assert len(rows) == 1
     assert rows[0]["kind"] == "tool_result"
@@ -1776,16 +1699,8 @@ def test_saved_tool_search_preserves_uppercase_or(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.search("项目 OR 截止日期", k=10)
-    finally:
-        space.close()
 
     assert len(rows) == 1
     assert rows[0]["kind"] == "tool_result"
@@ -1815,16 +1730,8 @@ def test_recall_tool_annotates_each_multiblock_artifact(tmp_path: Path):
         ),
     )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.recall_tool("multi-block-call")
-    finally:
-        space.close()
 
     artifacts = [
         row["content"] for row in rows if row["kind"] == "_saved_tool_output"
@@ -1862,16 +1769,8 @@ def test_recall_tool_returns_preview_when_artifact_expired(tmp_path: Path):
     )
     history.close()
     artifact.unlink()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.recall_tool("expired-call")
-    finally:
-        space.close()
 
     assert rows[0]["kind"] == "_saved_tool_output_unavailable"
     assert "ARTIFACT_UNAVAILABLE" in rows[0]["content"]
@@ -1909,16 +1808,8 @@ def test_saved_tool_search_pages_past_first_200_candidates(tmp_path: Path):
             ),
         )
     history.close()
-    space = MemorySpace(
-        history_db_path=tmp_path / "history.db",
-        session_id="current",
-        agent_id="ag1",
-    )
-
-    try:
+    with closing(_current_space(tmp_path)) as space:
         rows = space.search("deepneedle", k=1)
-    finally:
-        space.close()
 
     assert len(rows) == 1
     assert rows[0]["kind"] == "tool_result"

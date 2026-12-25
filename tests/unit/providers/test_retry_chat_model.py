@@ -44,6 +44,25 @@ from qwenpaw.providers.retry_chat_model import (
 from qwenpaw.token_usage.model_wrapper import TokenRecordingModelWrapper
 
 
+def _single_slot_limit() -> RateLimitConfig:
+    return RateLimitConfig(
+        max_concurrent=1,
+        max_qpm=0,
+        pause_seconds=1.0,
+        jitter_range=0.0,
+        acquire_timeout=10.0,
+    )
+
+
+def _fast_retry(max_retries: int) -> RetryConfig:
+    return RetryConfig(
+        enabled=True,
+        max_retries=max_retries,
+        backoff_base=0.01,
+        backoff_cap=0.01,
+    )
+
+
 async def _failing_reasoning_stream() -> AsyncGenerator[Any, None]:
     for chunk in ():
         yield chunk
@@ -518,19 +537,8 @@ async def test_stream_does_not_retry_after_visible_output(
         inner = _TransientStreamRetryModel(content)
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=2,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=2),
+            rate_limit_config=_single_slot_limit(),
         )
 
         result = await model(messages=[{"role": "user", "content": "hi"}])
@@ -561,19 +569,8 @@ async def test_stream_retries_after_empty_payload_block(
         inner = _TransientStreamRetryModel(content)
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=1,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=1),
+            rate_limit_config=_single_slot_limit(),
         )
 
         result = await model(messages=[])
@@ -614,19 +611,8 @@ async def test_stream_retries_after_empty_control_chunk() -> None:
         inner = _EmptyControlRetryModel()
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=2,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=2),
+            rate_limit_config=_single_slot_limit(),
         )
 
         result = await model(messages=[])
@@ -655,19 +641,8 @@ async def test_stream_idle_timeout_retries_before_visible_output() -> None:
         )
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=1,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=1),
+            rate_limit_config=_single_slot_limit(),
             stream_first_content_timeout=0.15,
             stream_idle_timeout=0.15,
         )
@@ -696,13 +671,7 @@ async def test_stream_timeout_reads_environment_after_model_creation(
     model = RetryChatModel(
         inner,  # type: ignore[arg-type]
         retry_config=RetryConfig(enabled=False),
-        rate_limit_config=RateLimitConfig(
-            max_concurrent=1,
-            max_qpm=0,
-            pause_seconds=1.0,
-            jitter_range=0.0,
-            acquire_timeout=10.0,
-        ),
+        rate_limit_config=_single_slot_limit(),
     )
     monkeypatch.setenv("QWENPAW_LLM_STREAM_FIRST_CONTENT_TIMEOUT", "0.01")
 
@@ -729,19 +698,8 @@ async def test_stream_idle_timeout_does_not_retry_after_output() -> None:
         )
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=2,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=2),
+            rate_limit_config=_single_slot_limit(),
             stream_idle_timeout=0.15,
         )
 
@@ -781,13 +739,7 @@ async def test_final_chunk_ends_stream_without_idle_timeout() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_idle_timeout=0.05,
         )
 
@@ -854,19 +806,8 @@ async def test_deferred_cleanup_quarantines_model_without_retry(
     inner = _NonCooperativeStreamModel()
     model = RetryChatModel(
         inner,  # type: ignore[arg-type]
-        retry_config=RetryConfig(
-            enabled=True,
-            max_retries=2,
-            backoff_base=0.01,
-            backoff_cap=0.01,
-        ),
-        rate_limit_config=RateLimitConfig(
-            max_concurrent=1,
-            max_qpm=0,
-            pause_seconds=1.0,
-            jitter_range=0.0,
-            acquire_timeout=10.0,
-        ),
+        retry_config=_fast_retry(max_retries=2),
+        rate_limit_config=_single_slot_limit(),
         stream_first_content_timeout=0.05,
     )
     try:
@@ -939,13 +880,7 @@ async def test_deferred_cleanup_allows_recovery_after_quarantine_timeout(
     model = RetryChatModel(
         inner,  # type: ignore[arg-type]
         retry_config=RetryConfig(enabled=False),
-        rate_limit_config=RateLimitConfig(
-            max_concurrent=1,
-            max_qpm=0,
-            pause_seconds=1.0,
-            jitter_range=0.0,
-            acquire_timeout=10.0,
-        ),
+        rate_limit_config=_single_slot_limit(),
         stream_first_content_timeout=0.01,
     )
     try:
@@ -990,13 +925,7 @@ async def test_first_content_uses_longer_timeout_than_later_chunks() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_first_content_timeout=2.0,
             stream_idle_timeout=0.15,
         )
@@ -1029,13 +958,7 @@ async def test_empty_chunks_do_not_reset_stream_idle_timeout() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_first_content_timeout=0.15,
             stream_idle_timeout=5.0,
         )
@@ -1068,13 +991,7 @@ async def test_thinking_chunks_reset_stream_idle_timeout() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_idle_timeout=0.2,
         )
 
@@ -1104,13 +1021,7 @@ async def test_consumer_backpressure_does_not_consume_idle_budget() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_idle_timeout=0.1,
         )
 
@@ -1140,13 +1051,7 @@ async def test_zero_stream_timeouts_disable_watchdog() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_first_content_timeout=0,
             stream_idle_timeout=0,
         )
@@ -1179,13 +1084,7 @@ async def test_stream_cancellation_is_not_reported_as_idle_timeout() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
             stream_first_content_timeout=5.0,
             stream_idle_timeout=5.0,
         )
@@ -1262,19 +1161,8 @@ async def test_structured_output_retries_same_model() -> None:
         inner = _StructuredRetryModel()
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=2,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=2),
+            rate_limit_config=_single_slot_limit(),
         )
 
         result = await model.generate_structured_output(messages=[])
@@ -1307,19 +1195,8 @@ async def test_response_only_429_reports_rate_limit_and_retries(
         inner = _ResponseOnlyRateLimitModel()
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
-            retry_config=RetryConfig(
-                enabled=True,
-                max_retries=1,
-                backoff_base=0.01,
-                backoff_cap=0.01,
-            ),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            retry_config=_fast_retry(max_retries=1),
+            rate_limit_config=_single_slot_limit(),
         )
 
         result = await model.generate_structured_output(messages=[])
@@ -1629,13 +1506,7 @@ async def test_stream_recovers_missing_reasoning_content_error() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
         )
         messages = [{"role": "assistant", "content": "previous reply"}]
 
@@ -1664,13 +1535,7 @@ async def test_stream_recovers_agentscope_msg_via_formatter_fallback() -> None:
         model = RetryChatModel(
             inner,  # type: ignore[arg-type]
             retry_config=RetryConfig(enabled=False),
-            rate_limit_config=RateLimitConfig(
-                max_concurrent=1,
-                max_qpm=0,
-                pause_seconds=1.0,
-                jitter_range=0.0,
-                acquire_timeout=10.0,
-            ),
+            rate_limit_config=_single_slot_limit(),
         )
         messages = [
             Msg(
@@ -1772,19 +1637,8 @@ class _RateLimitStreamModel:
 def _build_rate_limit_model(inner: _RateLimitStreamModel) -> RetryChatModel:
     return RetryChatModel(
         inner,  # type: ignore[arg-type]
-        retry_config=RetryConfig(
-            enabled=True,
-            max_retries=2,
-            backoff_base=0.01,
-            backoff_cap=0.01,
-        ),
-        rate_limit_config=RateLimitConfig(
-            max_concurrent=1,
-            max_qpm=0,
-            pause_seconds=1.0,
-            jitter_range=0.0,
-            acquire_timeout=10.0,
-        ),
+        retry_config=_fast_retry(max_retries=2),
+        rate_limit_config=_single_slot_limit(),
     )
 
 

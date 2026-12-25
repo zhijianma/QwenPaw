@@ -16,6 +16,7 @@ secret-redaction helper.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -70,6 +71,19 @@ def _md_manager(**overrides) -> SimpleNamespace:
     }
     base.update(overrides)
     return SimpleNamespace(**base)
+
+
+@contextmanager
+def _patch_md_manager(tmp_path: Path, manager):
+    with (
+        patch.object(
+            ws,
+            "get_agent_for_request",
+            _agent_resolver(_agent(tmp_path)),
+        ),
+        patch.object(ws, "AgentMdManager", return_value=manager),
+    ):
+        yield
 
 
 def _record(sink: list):
@@ -199,14 +213,7 @@ class TestSafeMemoryValidationError:
 
 async def test_list_working_files_validates_each_entry(tmp_path) -> None:
     manager = _md_manager(list_working_mds=lambda: [_md_entry("AGENTS.md")])
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         files = await ws.list_working_files(SimpleNamespace())
     assert [f.filename for f in files] == ["AGENTS.md"]
     assert files[0].size == 3
@@ -217,14 +224,7 @@ async def test_list_working_files_wraps_failure_as_500(tmp_path) -> None:
         raise OSError("disk gone")
 
     manager = _md_manager(list_working_mds=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.list_working_files(SimpleNamespace())
     assert raised.value.status_code == 500
@@ -233,14 +233,7 @@ async def test_list_working_files_wraps_failure_as_500(tmp_path) -> None:
 
 async def test_read_working_file_returns_content(tmp_path) -> None:
     manager = _md_manager(read_working_md=lambda name: f"body of {name}")
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         result = await ws.read_working_file("SOUL.md", SimpleNamespace())
     assert result.content == "body of SOUL.md"
 
@@ -250,14 +243,7 @@ async def test_read_working_file_missing_is_404(tmp_path) -> None:
         raise FileNotFoundError(f"No such file: {name}")
 
     manager = _md_manager(read_working_md=missing)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.read_working_file("gone.md", SimpleNamespace())
     assert raised.value.status_code == 404
@@ -269,14 +255,7 @@ async def test_read_working_file_other_failure_is_500(tmp_path) -> None:
         raise PermissionError("denied")
 
     manager = _md_manager(read_working_md=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.read_working_file("SOUL.md", SimpleNamespace())
     assert raised.value.status_code == 500
@@ -288,14 +267,7 @@ async def test_write_working_file_reports_written(tmp_path) -> None:
     manager = _md_manager(
         write_working_md=lambda name, content: calls.append((name, content)),
     )
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         result = await ws.write_working_file(
             "AGENTS.md",
             ws.MdFileContent(content="new body"),
@@ -310,14 +282,7 @@ async def test_write_working_file_failure_is_500(tmp_path) -> None:
         raise OSError("read-only fs")
 
     manager = _md_manager(write_working_md=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.write_working_file(
                 "AGENTS.md",
@@ -335,14 +300,7 @@ async def test_list_memory_files_forwards_section(tmp_path) -> None:
             [_md_entry("2026-09-18.md")],
         ),
     )
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         files = await ws.list_memory_files(SimpleNamespace(), section="daily")
     assert seen == ["daily"]
     assert [f.filename for f in files] == ["2026-09-18.md"]
@@ -353,14 +311,7 @@ async def test_list_memory_files_failure_is_500(tmp_path) -> None:
         raise OSError("nope")
 
     manager = _md_manager(list_memory_mds=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.list_memory_files(SimpleNamespace(), section=None)
     assert raised.value.status_code == 500
@@ -371,14 +322,7 @@ async def test_read_memory_file_forwards_path_and_section(tmp_path) -> None:
     manager = _md_manager(
         read_memory_md=_record_pair(seen, "memory body"),
     )
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         result = await ws.read_memory_file(
             "2026-09-18.md",
             SimpleNamespace(),
@@ -393,14 +337,7 @@ async def test_read_memory_file_missing_is_404(tmp_path) -> None:
         raise FileNotFoundError(path)
 
     manager = _md_manager(read_memory_md=missing)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.read_memory_file(
                 "gone.md",
@@ -415,14 +352,7 @@ async def test_read_memory_file_other_failure_is_500(tmp_path) -> None:
         raise OSError("io")
 
     manager = _md_manager(read_memory_md=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.read_memory_file("x.md", SimpleNamespace(), section=None)
     assert raised.value.status_code == 500
@@ -435,14 +365,7 @@ async def test_write_memory_file_reports_written(tmp_path) -> None:
             (path, content, section),
         ),
     )
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         result = await ws.write_memory_file(
             "note.md",
             ws.MdFileContent(content="hello"),
@@ -458,14 +381,7 @@ async def test_write_memory_file_failure_is_500(tmp_path) -> None:
         raise OSError("nope")
 
     manager = _md_manager(write_memory_md=boom)
-    with (
-        patch.object(
-            ws,
-            "get_agent_for_request",
-            _agent_resolver(_agent(tmp_path)),
-        ),
-        patch.object(ws, "AgentMdManager", return_value=manager),
-    ):
+    with _patch_md_manager(tmp_path, manager):
         with pytest.raises(HTTPException) as raised:
             await ws.write_memory_file(
                 "note.md",

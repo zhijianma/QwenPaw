@@ -42,6 +42,13 @@ def _embedding_update_configs():
     return old_running, new_running
 
 
+def _patch_workspace(workspace):
+    return patch(
+        "qwenpaw.app.routers.workspace.get_agent_for_request",
+        AsyncMock(return_value=workspace),
+    )
+
+
 def _config_transaction(
     agent_config: AgentProfileConfig,
     *,
@@ -70,10 +77,7 @@ async def test_language_change_schedules_agent_reload(tmp_path):
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.load_agent_config",
             return_value=agent_config,
@@ -186,10 +190,7 @@ async def test_save_preserves_unavailable_backend_config_server_side(tmp_path):
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -218,10 +219,7 @@ async def test_save_does_not_create_config_for_core_memory_backend(tmp_path):
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -270,10 +268,7 @@ async def test_save_preserves_masked_secret_and_returns_only_mask(tmp_path):
     )
     try:
         with (
-            patch(
-                "qwenpaw.app.routers.workspace.get_agent_for_request",
-                AsyncMock(return_value=workspace),
-            ),
+            _patch_workspace(workspace),
             patch(
                 "qwenpaw.app.routers.workspace.update_agent_config_async",
                 _config_transaction(agent_config),
@@ -312,10 +307,7 @@ async def test_backend_switch_to_remelight_skips_old_manager_embedding_update(
     transaction = _config_transaction(agent_config)
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             transaction,
@@ -359,10 +351,7 @@ async def test_backend_only_switch_persists_and_schedules_reload(
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -421,10 +410,7 @@ async def test_plugin_backend_selection_blocks_unload_until_reload_handoff(
     task = None
     try:
         with (
-            patch(
-                "qwenpaw.app.routers.workspace.get_agent_for_request",
-                AsyncMock(return_value=workspace),
-            ),
+            _patch_workspace(workspace),
             patch(
                 "qwenpaw.app.routers.workspace.update_agent_config_async",
                 side_effect=update_config,
@@ -497,10 +483,7 @@ async def test_failed_plugin_backend_reload_rolls_back_and_restores_runtime(
 
     try:
         with (
-            patch(
-                "qwenpaw.app.routers.workspace.get_agent_for_request",
-                AsyncMock(return_value=workspace),
-            ),
+            _patch_workspace(workspace),
             patch(
                 "qwenpaw.app.routers.workspace.update_agent_config_async",
                 _config_transaction(agent_config),
@@ -542,10 +525,7 @@ async def test_remelight_switch_skips_embedding_hot_update() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -620,10 +600,7 @@ async def test_running_config_persists_before_embedding_hot_update() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config, events=events),
@@ -686,10 +663,7 @@ async def test_save_cancel_after_persist_completes_runtime() -> None:
         return agent_config
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             side_effect=update_config,
@@ -732,10 +706,7 @@ async def test_api_key_change_does_not_require_reindex() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -773,10 +744,7 @@ async def test_restoring_indexed_config_clears_reindex_requirement() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config),
@@ -811,10 +779,7 @@ async def test_running_config_save_failure_does_not_touch_runtime() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(
@@ -867,10 +832,7 @@ async def test_hot_update_exception_rolls_back_before_reload() -> None:
         events.append("reload")
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config, events=events),
@@ -906,10 +868,7 @@ async def test_embedding_update_is_rejected_while_reindexing() -> None:
     transaction = _config_transaction(agent_config)
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             transaction,
@@ -952,10 +911,7 @@ async def test_failed_runtime_update_rolls_back_and_returns_503() -> None:
     )
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             _config_transaction(agent_config, events=events),
@@ -1007,10 +963,7 @@ async def test_failed_runtime_update_preserves_concurrent_change() -> None:
     workspace = SimpleNamespace(agent_id="bot", memory_manager=memory_manager)
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             side_effect=update_config,
@@ -1055,10 +1008,7 @@ async def test_failed_runtime_update_reports_rollback_conflict() -> None:
     workspace = SimpleNamespace(agent_id="bot", memory_manager=memory_manager)
 
     with (
-        patch(
-            "qwenpaw.app.routers.workspace.get_agent_for_request",
-            AsyncMock(return_value=workspace),
-        ),
+        _patch_workspace(workspace),
         patch(
             "qwenpaw.app.routers.workspace.update_agent_config_async",
             side_effect=update_config,

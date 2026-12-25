@@ -26,6 +26,31 @@ from qwenpaw.providers import provider_manager as _provider_manager_module
 collect_ignore = ["fixtures"]
 
 
+@pytest.fixture
+def isolated_plugin_imports(monkeypatch):
+    """Observe plugin imports without auditing the entire pytest process."""
+    from qwenpaw.plugins import python_backend
+
+    initial = sys.modules.copy()
+    snapshot = python_backend._host_dependency_state
+
+    def current_imports():
+        paths, modules = snapshot()
+        # Keep the host SDK alongside new and replaced plugin modules.
+        return paths, tuple(
+            row
+            for row in modules
+            if row[0].startswith("qwenpaw.plugins.")
+            or initial.get(row[0]) is not row[1][0]
+        )
+
+    monkeypatch.setattr(
+        python_backend,
+        "_host_dependency_state",
+        current_imports,
+    )
+
+
 @pytest.fixture(autouse=True)
 def capture_qwenpaw_logs(monkeypatch: pytest.MonkeyPatch) -> None:
     """Let caplog see qwenpaw records despite the app logger handler."""

@@ -15,6 +15,8 @@ from .sdk_author_fixture import make_plugin
 
 from .timing import WAIT_TIMEOUT
 
+pytestmark = pytest.mark.usefixtures("isolated_plugin_imports")
+
 CHANNEL = "contract-routed-channel"
 SOURCE = """
 import asyncio
@@ -163,12 +165,19 @@ async def wait_for(predicate):
             await asyncio.sleep(0.01)
 
 
-async def setup(host, tmp_path, **settings):
+async def setup(
+    host,
+    tmp_path,
+    *,
+    source=SOURCE,
+    reuse_saved=False,
+    **settings,
+):
     ctx = await host.load(
-        make_plugin(tmp_path, SOURCE, ["channels", "providers", "storage"]),
+        make_plugin(tmp_path, source, ["channels", "providers", "storage"]),
     )
     await host.configure_chat_model("routing-provider", "routing-model")
-    await host.start_channel(CHANNEL, settings)
+    await host.start_channel(CHANNEL, None if reuse_saved else settings)
     return ctx
 
 
@@ -507,15 +516,7 @@ async def test_same_session_senders_keep_stream_terminal_and_run_ids(
         ),
     )
     async with PluginTestHost(tmp_path / "host") as host:
-        ctx = await host.load(
-            make_plugin(
-                tmp_path,
-                source,
-                ["channels", "providers", "storage"],
-            ),
-        )
-        await host.configure_chat_model("routing-provider", "routing-model")
-        await host.start_channel(CHANNEL)
+        ctx = await setup(host, tmp_path, source=source, reuse_saved=True)
         await host.receive_channel(
             CHANNEL,
             incoming("hold-first", "alice", sender="alice", scope="sender"),
@@ -921,15 +922,7 @@ class Plugin:
 plugin = Plugin()
 """
     async with PluginTestHost(tmp_path / "host") as host:
-        ctx = await host.load(
-            make_plugin(
-                tmp_path,
-                source,
-                ["channels", "providers", "storage"],
-            ),
-        )
-        await host.configure_chat_model("routing-provider", "routing-model")
-        await host.start_channel(CHANNEL)
+        ctx = await setup(host, tmp_path, source=source, reuse_saved=True)
         await host.receive_channel(
             CHANNEL,
             incoming("empty-output", "terminal"),
@@ -1045,15 +1038,7 @@ async def test_lifecycle_terminal_callback_cannot_start_new_model_work(
     )
     root = tmp_path / "host"
     async with PluginTestHost(root) as host:
-        ctx = await host.load(
-            make_plugin(
-                tmp_path,
-                source,
-                ["channels", "providers", "storage"],
-            ),
-        )
-        await host.configure_chat_model("routing-provider", "routing-model")
-        await host.start_channel(CHANNEL, {})
+        ctx = await setup(host, tmp_path, source=source)
         await host.receive_channel(
             CHANNEL,
             incoming("hold-first", "terminal-guard"),
@@ -1135,15 +1120,7 @@ async def test_interrupt_reload_retains_blocked_terminal_until_public_retry(
         "                return True",
     )
     async with PluginTestHost(tmp_path / "host") as host:
-        ctx = await host.load(
-            make_plugin(
-                tmp_path,
-                source,
-                ["channels", "providers", "storage"],
-            ),
-        )
-        await host.configure_chat_model("routing-provider", "routing-model")
-        await host.start_channel(CHANNEL, {})
+        ctx = await setup(host, tmp_path, source=source)
         try:
             await host.receive_channel(
                 CHANNEL,
@@ -1264,15 +1241,7 @@ async def test_lifecycle_interrupt_closes_started_stream_once(
     )
     root = tmp_path / "host"
     async with PluginTestHost(root) as host:
-        ctx = await host.load(
-            make_plugin(
-                tmp_path,
-                source,
-                ["channels", "providers", "storage"],
-            ),
-        )
-        await host.configure_chat_model("routing-provider", "routing-model")
-        await host.start_channel(CHANNEL, {})
+        ctx = await setup(host, tmp_path, source=source)
         await host.receive_channel(
             CHANNEL,
             incoming("hold-first", "stream-interrupt"),

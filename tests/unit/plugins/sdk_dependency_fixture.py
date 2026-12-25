@@ -2,11 +2,13 @@
 """Disposable pip environments with verified installer integrity."""
 
 import ensurepip
+from importlib.metadata import distribution as installed_distribution
 import os
 from pathlib import Path
 import site
 import shutil
 import subprocess
+import sysconfig
 import venv
 import zipfile
 
@@ -22,6 +24,34 @@ def expose(source, destination):
             shutil.copytree(source, destination)
         else:
             shutil.copy2(source, destination)
+
+
+def worker_runtime(tmp_path, *, include_certifi=True):
+    """Limit worker audits to the packages needed by this transaction."""
+    root = tmp_path / "worker"
+    venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt").create(root)
+    library = Path(
+        sysconfig.get_path(
+            "purelib",
+            scheme="venv",
+            vars={"base": str(root), "platbase": str(root)},
+        ),
+    )
+    # Keep package metadata inside the audited site, including RECORD.
+    packages = ["packaging", "pip", "yaml", "psutil"]
+    if include_certifi:
+        packages.append("certifi")
+    for name in packages:
+        package = installed_distribution("PyYAML" if name == "yaml" else name)
+        expose(package.locate_file(name), library / name)
+        metadata = next(
+            path
+            for path in package.files
+            if len(path.parts) == 2 and path.name == "METADATA"
+        ).parent
+        shutil.copytree(package.locate_file(metadata), library / metadata)
+    binary = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    return str(root / binary), str(library)
 
 
 def dependency_python(root):

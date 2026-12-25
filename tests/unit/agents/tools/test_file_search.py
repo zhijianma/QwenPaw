@@ -112,6 +112,19 @@ def test_is_text_file_python_source(temp_dir):
 # ---------------------------------------------------------------------------
 
 
+def _grep_matches(target: Path, pattern: str):
+    matches, status = _walk_and_grep(
+        target,
+        re.compile(pattern),
+        0,
+        FakeCancel(),
+        None,
+    )
+    assert status == "ok"
+    assert matches
+    return matches
+
+
 def test_walk_and_grep_single_file_match(temp_dir):
     """Test grep finds a match in a single file."""
     (temp_dir / "file.txt").write_text("line one\nline two\nline three\n")
@@ -993,15 +1006,7 @@ def test_walk_and_grep_gbk_shuo_hello(temp_dir):
     """Valid GBK ``說 hello`` must be searchable, not CP1252 mojibake."""
     target = temp_dir / "shuo.txt"
     target.write_bytes("說 hello\n".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("說"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "說")
     assert any("說 hello" in line for line in matches)
     assert all("Õf" not in line for line in matches)
 
@@ -1010,15 +1015,7 @@ def test_walk_and_grep_short_gbk_finds_character(temp_dir):
     """Pattern 张 matches a short GBK ``A张`` file."""
     target = temp_dir / "short-gbk.txt"
     target.write_bytes("A张".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("张"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "张")
     assert any("张" in line for line in matches)
 
 
@@ -1026,15 +1023,7 @@ def test_walk_and_grep_short_cp1252_finds_accent(temp_dir):
     """Pattern Café matches a short CP1252 file."""
     target = temp_dir / "cafe.txt"
     target.write_bytes("Café".encode("cp1252"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("Café"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "Café")
     assert any("Café" in line for line in matches)
 
 
@@ -1042,15 +1031,7 @@ def test_walk_and_grep_longer_gbk_finds_character(temp_dir):
     """Pattern 锘 matches GBK ``name=锘``."""
     target = temp_dir / "name.txt"
     target.write_bytes("name=锘".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("锘"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "锘")
     assert any("锘" in line for line in matches)
 
 
@@ -1058,15 +1039,7 @@ def test_walk_and_grep_gbk_rubu_finds_characters(temp_dir):
     """Pattern 如不 matches GBK bytes that lose to incidental CJK UTF-8."""
     target = temp_dir / "rubu.txt"
     target.write_bytes("name=如不\n".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("如不"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "如不")
     assert any("如不" in line for line in matches)
 
 
@@ -1074,15 +1047,7 @@ def test_walk_and_grep_gbk_qijing_finds_characters(temp_dir):
     """Pattern 其经 matches GBK bytes that lose to incidental CJK UTF-8."""
     target = temp_dir / "qijing.txt"
     target.write_bytes("name=其经\n".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("其经"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "其经")
     assert any("其经" in line for line in matches)
 
 
@@ -1090,15 +1055,7 @@ def test_walk_and_grep_gbk_qiao_finds_character(temp_dir):
     """Pattern 丂 matches GBK ``name=丂`` instead of lossy ``name=\ufffd@``."""
     target = temp_dir / "qiao.txt"
     target.write_bytes("name=丂".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("丂"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "丂")
     assert any("丂" in line for line in matches)
     assert all("\ufffd" not in line for line in matches)
 
@@ -1107,15 +1064,7 @@ def test_walk_and_grep_gbk_shang_finds_character(temp_dir):
     """Pattern 丄 matches GBK ``name=丄`` instead of lossy ``name=\ufffdA``."""
     target = temp_dir / "shang.txt"
     target.write_bytes("name=丄".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("丄"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "丄")
     assert any("丄" in line for line in matches)
     assert all("\ufffd" not in line for line in matches)
 
@@ -1124,15 +1073,7 @@ def test_walk_and_grep_gbk_yi_nuo_finds_characters(temp_dir):
     """Pattern 一锘 matches GBK bytes that also look like short UTF-8."""
     target = temp_dir / "yi.txt"
     target.write_bytes("name=一锘".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("一锘"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "一锘")
     assert any("一锘" in line for line in matches)
 
 
@@ -1140,15 +1081,7 @@ def test_walk_and_grep_gbk_dang_finds_character(temp_dir):
     """Pattern 檔 matches GBK ``name=檔`` (not CP1252 mojibake)."""
     target = temp_dir / "dang.txt"
     target.write_bytes("name=檔".encode("gbk"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("檔"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "檔")
     assert any("檔" in line for line in matches)
 
 
@@ -1156,15 +1089,7 @@ def test_walk_and_grep_longer_cp1252_finds_accent(temp_dir):
     """Pattern Café matches a CP1252 file that is not also valid GBK."""
     target = temp_dir / "cafes.txt"
     target.write_bytes("Café au lait".encode("cp1252"))
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("Café"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "Café")
     assert any("Café au lait" in line for line in matches)
 
 
@@ -1191,15 +1116,7 @@ def test_walk_and_grep_bom_and_dirty_byte_strips_bom(temp_dir):
     """A BOM plus one invalid byte stays searchable without U+FEFF."""
     target = temp_dir / "bom.txt"
     target.write_bytes(b"\xef\xbb\xbfhello\xff\n")
-    matches, status = _walk_and_grep(
-        target,
-        re.compile("hello"),
-        0,
-        FakeCancel(),
-        None,
-    )
-    assert status == "ok"
-    assert matches
+    matches = _grep_matches(target, "hello")
     assert all("hello" in line for line in matches)
     assert all("\ufeff" not in line for line in matches)
 

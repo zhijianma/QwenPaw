@@ -716,8 +716,25 @@ def test_wheel_data_cannot_overwrite_files_or_add_metadata(tmp_path, payload):
     } == before
 
 
+@pytest.fixture(scope="module")
+def host_source(tmp_path_factory):
+    """Share only the read-only application snapshot across interpreters."""
+    import shutil
+
+    import qwenpaw
+
+    host_source = tmp_path_factory.mktemp("host-source")
+    shutil.copytree(
+        Path(qwenpaw.__file__).resolve().parent,
+        host_source / "qwenpaw",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return host_source
+
+
 def install_case(
     tmp_path,
+    host_source,
     source,
     expected,
     *,
@@ -728,9 +745,7 @@ def install_case(
     """Run resolver, publication and admission in one disposable interpreter."""
     import os
     import subprocess
-    import shutil
 
-    import qwenpaw
     from tests.channel_support.host import local_certifi_wheel
 
     wheels = tmp_path / "wheels"
@@ -756,13 +771,6 @@ def install_case(
             ),
         )
     python, _ = dependency_python(tmp_path / "python")
-    host_source = tmp_path / "host-source"
-    host_source.mkdir()
-    shutil.copytree(
-        Path(qwenpaw.__file__).resolve().parent,
-        host_source / "qwenpaw",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
     code = r"""
 import asyncio, importlib, importlib.metadata, json, subprocess, sys
 import mcp.types
@@ -931,6 +939,7 @@ asyncio.run(main())
         [
             str(python),
             "-I",
+            "-B",
             "-c",
             code,
             str(host_source),
@@ -968,13 +977,14 @@ asyncio.run(main())
 )
 def test_install_includes_every_declared_dependency(
     tmp_path,
+    host_source,
     dependencies,
     requirements,
     expected,
     sdk,
 ):
     source = package(tmp_path, dependencies, requirements, sdk=sdk)
-    install_case(tmp_path, source, expected)
+    install_case(tmp_path, host_source, source, expected)
 
 
 @pytest.mark.asyncio
@@ -1134,6 +1144,7 @@ async def test_satisfied_and_marker_excluded_manifest_does_not_install(
 
 @pytest.mark.parametrize("sdk", [False, True])
 @pytest.mark.parametrize("needs_restart", [False, True])
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_reload_dependency_rejection_reports_common_restart_decision(
     tmp_path,
     monkeypatch,
@@ -1189,6 +1200,7 @@ async def test_reload_dependency_rejection_reports_common_restart_decision(
 @pytest.mark.parametrize("dependency", ["httpx==0.0.1", "uvicorn==0.0.1"])
 @pytest.mark.parametrize("origin", ["manifest", "requirements"])
 @pytest.mark.parametrize("sdk", [False, True])
+@pytest.mark.usefixtures("isolated_plugin_imports")
 async def test_existing_plugin_version_mismatch_is_a_load_warning(
     tmp_path,
     installer,
@@ -1305,13 +1317,24 @@ async def test_upgrade_rejection_keeps_old_tool_callable(tmp_path, installer):
 
 
 @pytest.mark.parametrize("sdk", [False, True])
-def test_repair_installs_manifest_dependency_after_boot_failure(tmp_path, sdk):
+def test_repair_installs_manifest_dependency_after_boot_failure(
+    tmp_path,
+    host_source,
+    sdk,
+):
     source = package(tmp_path, ["b01-probe-repair==1.0"], sdk=sdk)
-    install_case(tmp_path, source, {"b01-probe-repair"}, repair=True)
+    install_case(
+        tmp_path,
+        host_source,
+        source,
+        {"b01-probe-repair"},
+        repair=True,
+    )
 
 
 def test_manifest_dependency_installs_offline_wheel_in_isolated_python(
     tmp_path,
+    host_source,
 ):
     """Real resolver/publication/import/tool call inside a disposable Python."""
     source = package(tmp_path, ["b01-probe-real==1.0"])
@@ -1334,7 +1357,13 @@ class Plugin:
 plugin = Plugin()
 """,
     )
-    install_case(tmp_path, source, {"b01-probe-real"}, tool=True)
+    install_case(
+        tmp_path,
+        host_source,
+        source,
+        {"b01-probe-real"},
+        tool=True,
+    )
 
 
 @pytest.mark.parametrize("declaration", ["pkg\nother", 123])
@@ -1448,7 +1477,10 @@ async def test_cancelled_installer_keeps_normalized_input_until_thread_stops(
         assert not (source / "requirements.txt").exists()
 
 
-def test_enabled_local_whisper_migrates_through_shared_installer(tmp_path):
+def test_enabled_local_whisper_migrates_through_shared_installer(
+    tmp_path,
+    host_source,
+):
     """Use a tiny offline wheel to exercise migration's real install path."""
     import shutil
     from qwenpaw.plugins.local_whisper import SOURCE
@@ -1463,7 +1495,13 @@ def test_enabled_local_whisper_migrates_through_shared_installer(tmp_path):
     # plugin's entry point, SDK declaration and transcription registration.
     manifest["dependencies"] = ["b01-probe-migration==1.0"]
     manifest_path.write_text(json.dumps(manifest))
-    install_case(tmp_path, source, {"b01-probe-migration"}, migration=True)
+    install_case(
+        tmp_path,
+        host_source,
+        source,
+        {"b01-probe-migration"},
+        migration=True,
+    )
 
 
 @pytest.mark.parametrize("directory", ["bin", "Scripts"])

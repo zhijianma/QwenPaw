@@ -3,6 +3,7 @@
 # pylint: disable=protected-access
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 
 import httpx
@@ -20,6 +21,7 @@ from qwenpaw.providers.provider_manager import ProviderManager
 
 from .sdk_author_fixture import make_plugin
 
+pytestmark = pytest.mark.usefixtures("isolated_plugin_imports")
 
 SOURCE = """
 from contextlib import asynccontextmanager
@@ -51,6 +53,20 @@ class Plugin:
 
 plugin = Plugin()
 """
+
+
+@asynccontextmanager
+async def native_host(tmp_path, prepare):
+    async with PluginTestHost(tmp_path / "host") as host:
+        await host.load(
+            make_plugin(
+                tmp_path,
+                SOURCE,
+                ["providers", "resources", "config"],
+            ),
+            config={"prepare": prepare},
+        )
+        yield host
 
 
 @pytest.mark.parametrize("streaming", [True, False])
@@ -126,15 +142,7 @@ async def test_native_wire_request_and_response_match_host(
             },
         )
 
-    async with PluginTestHost(tmp_path / "host") as host:
-        await host.load(
-            make_plugin(
-                tmp_path,
-                SOURCE,
-                ["providers", "resources", "config"],
-            ),
-            config={"prepare": prepare},
-        )
+    async with native_host(tmp_path, prepare):
         manager = ProviderManager.get_instance()
         await manager.update_provider_async(
             "native-test",
@@ -254,15 +262,7 @@ async def test_native_http_failure_releases_use_and_allows_retry(
             },
         )
 
-    async with PluginTestHost(tmp_path / "host") as host:
-        await host.load(
-            make_plugin(
-                tmp_path,
-                SOURCE,
-                ["providers", "resources", "config"],
-            ),
-            config={"prepare": prepare},
-        )
+    async with native_host(tmp_path, prepare) as host:
         provider = ProviderManager.get_instance().get_provider("native-test")
         model = provider.get_chat_model_instance("model-A")
         await model.client.close()
@@ -318,15 +318,7 @@ async def test_native_cancel_during_http_request_releases_use(
         finally:
             stopped.set()
 
-    async with PluginTestHost(tmp_path / "host") as host:
-        await host.load(
-            make_plugin(
-                tmp_path,
-                SOURCE,
-                ["providers", "resources", "config"],
-            ),
-            config={"prepare": prepare},
-        )
+    async with native_host(tmp_path, prepare) as host:
         provider = ProviderManager.get_instance().get_provider("native-test")
         model = provider.get_chat_model_instance("model-A")
         await model.client.close()

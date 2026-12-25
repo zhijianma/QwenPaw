@@ -9,8 +9,10 @@ from dataclasses import replace
 from pathlib import Path
 import os
 import sys
+import sysconfig
 import threading
 import time
+import venv
 
 import pytest
 import pytest_asyncio
@@ -57,6 +59,8 @@ from tests.channel_support.process import (
     launch,
     runtime_layout,
 )
+
+from .sdk_dependency_fixture import worker_runtime
 
 
 @pytest_asyncio.fixture
@@ -610,8 +614,6 @@ async def test_forced_stop_reaps_uncooperative_process_tree(tmp_path, process):
 )
 async def test_host_exit_reaps_uncooperative_process_tree(tmp_path):
     import json
-    import sysconfig
-    import venv
     from contextlib import suppress
 
     import psutil
@@ -1321,7 +1323,6 @@ def _prepare_dependency_operation(
 
 def test_installed_worker_preserves_dependency_search_path(tmp_path):
     import json
-    import venv
     from qwenpaw.plugins import dependency_worker
 
     runtime = tmp_path / "runtime"
@@ -2273,6 +2274,11 @@ async def staged_upgrade(tmp_path, monkeypatch, request):
     scenario = getattr(request, "param", False)
     broken_source = scenario is True
     shared_reader = scenario == "shared_reader"
+    # Shared readers also exercise the host interpreter's probe cache.
+    if shared_reader:
+        python, native = sys.executable, sysconfig.get_path("purelib")
+    else:
+        python, native = await asyncio.to_thread(worker_runtime, tmp_path)
     host = await Host.create(tmp_path, monkeypatch)
     site = tmp_path / "plugin_runtime/site"
     site.mkdir(parents=True)
@@ -2284,6 +2290,7 @@ async def staged_upgrade(tmp_path, monkeypatch, request):
     monkeypatch.setenv("QWENPAW_PLUGIN_SITE", str(site))
     host.registry.channel_runtime = replace(
         host.registry.channel_runtime,
+        python_executable=python,
         dependency_paths=(site,),
         dependency_install_target=site,
     )
@@ -2395,6 +2402,7 @@ async def staged_upgrade(tmp_path, monkeypatch, request):
             manager=manager,
             operation=operation,
             site=site,
+            native=native,
             module=module,
             before=before,
             mode=mode,
@@ -2409,7 +2417,7 @@ async def staged_upgrade(tmp_path, monkeypatch, request):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "pending_target",
-    [False, True, "embedded", "private-worker"],
+    [False, True, "embedded", "unrelated-embedded", "private-worker"],
 )
 async def test_shared_change_ignores_disjoint_inactive_runtime(
     staged_upgrade,
@@ -2453,24 +2461,27 @@ async def test_shared_change_ignores_disjoint_inactive_runtime(
         finally:
             usage.withdraw(first)
 
-    elif pending_target == "embedded":
+    elif pending_target in ("embedded", "unrelated-embedded"):
         from types import ModuleType
         from qwenpaw.plugins import python_backend
         from qwenpaw.plugins.dependency_usage import DependencyDeclaration
 
         prepared.module.unlink()
         shutil.rmtree(prepared.site / "sample_shared_sdk-0.5.dist-info")
-        embedded = prepared.site / "owner/_vendor/sample_shared_sdk.py"
+        # Only a public module with the same name shadows the loaded SDK.
+        shadowed = pending_target == "embedded"
+        name = "sample_shared_sdk" if shadowed else "other_sdk"
+        embedded = prepared.site / "owner" / "_vendor" / (name + ".py")
         embedded.parent.mkdir(parents=True)
         embedded.write_text("VALUE = 'old embedded'\n")
         info = prepared.site / "embedded_owner-0.5.dist-info"
         info.mkdir()
         (info / "METADATA").write_text("Name: embedded-owner\nVersion: 0.5\n")
         (info / "RECORD").write_text(
-            "owner/_vendor/sample_shared_sdk.py,,\n"
+            f"{embedded.relative_to(prepared.site).as_posix()},,\n"
             + f"{info.name}/METADATA,,\n{info.name}/RECORD,,\n",
         )
-        module = ModuleType("sample_shared_sdk")
+        module = ModuleType(name)
         module.__file__ = str(embedded)
         monkeypatch.setitem(sys.modules, module.__name__, module)
         state = python_backend._host_dependency_state
@@ -2511,9 +2522,7 @@ async def test_shared_change_ignores_disjoint_inactive_runtime(
         assert all(
             row["current_version"] is None for row in addition["changes"]
         )
-        assert addition[
-            "requires_restart"
-        ]  # A new public provider shadows loaded embedded code.
+        assert addition["requires_restart"] is shadowed
     elif pending_target == "private-worker":
         from qwenpaw.plugins.dependency_usage import DependencyDeclaration
         from qwenpaw.plugins.execution.dependencies import observe_dependencies
@@ -2531,19 +2540,12 @@ async def test_shared_change_ignores_disjoint_inactive_runtime(
         )
         with zipfile.ZipFile(wheel) as archive:
             archive.extractall(private_site)
-        native = str(
-            Path(sys.prefix)
-            / (
-                "Lib/site-packages"
-                if os.name == "nt"
-                else f"lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages"
-            ),
-        )
+        # Both workers see the same interpreter site but use private SDKs.
         evidence = observe_dependencies(
             {
                 "mode": "probe",
                 "code_root": independent,
-                "_audit_sites": (native, private_site),
+                "_audit_sites": (prepared.native, private_site),
                 "_requirements": ("sample-shared-sdk<1",),
             },
         )

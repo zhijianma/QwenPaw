@@ -14,6 +14,8 @@ from qwenpaw.drivers.capabilities import (
 )
 from qwenpaw.drivers.contracts import DriverCard
 from qwenpaw.drivers.manager import _disambiguate_colliding_tool_names
+from qwenpaw.plugins._drivers import _project_capabilities
+from qwenpaw.plugins.drivers import DriverCapabilitySpec
 from tests.integration.driver_mcp_fakes import (
     FakeStdIOClient,
     Tool,
@@ -44,74 +46,82 @@ async def discover(host, tmp_path, monkeypatch, driver, names, display=""):
     return await manager.list_capabilities()
 
 
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        (
-            "-MCP__get_consensus_forecast",
-            "-MCP__get_consensus_forecast",
-        ),
-        ("-A__get_esg_data", "-A__get_esg_data"),
-        ("-__bond_basic_info", "-__bond_basic_info"),
-        ("_get_esg_data", "_get_esg_data"),
-        ("get_esg_data", "get_esg_data"),
-        ("pat.batch_plan", "pat_batch_plan"),
-        ("123", "123"),
-        ("", "tool"),
-    ],
+_TOOL_NAMES = (
+    ("-MCP__get_consensus_forecast", "-MCP__get_consensus_forecast"),
+    ("-A__get_esg_data", "-A__get_esg_data"),
+    ("-__bond_basic_info", "-__bond_basic_info"),
+    ("_get_esg_data", "_get_esg_data"),
+    ("get_esg_data", "get_esg_data"),
+    ("pat.batch_plan", "pat_batch_plan"),
+    ("123", "123"),
+    ("", "tool"),
 )
-async def test_sanitize_tool_name(
-    name: str,
-    expected: str,
-    tmp_path,
-    monkeypatch,
-    mcp_runtime_host,
-) -> None:
-    capability = (
-        await discover(
-            mcp_runtime_host,
-            tmp_path,
-            monkeypatch,
-            "source",
-            [name],
-        )
-    )[0]
-    assert capability.exposure.tool_name == "source__" + expected
+
+_NAMESPACES = (
+    ("MCP", "fallback", "MCP"),
+    ("-MCP", "fallback", "tool_-MCP"),
+    ("123MCP", "fallback", "tool_123MCP"),
+    ("_MCP", "fallback", "tool__MCP"),
+    ("-123-MCP", "fallback", "tool_-123-MCP"),
+    ("123", "fallback", "tool_123"),
+    ("---", "fallback", "tool_---"),
+    ("", "-driver", "tool_-driver"),
+    ("...", "client.with.dot", "client_with_dot"),
+)
 
 
-@pytest.mark.parametrize(
-    ("display_name", "fallback", "expected"),
-    [
-        ("MCP", "fallback", "MCP"),
-        ("-MCP", "fallback", "tool_-MCP"),
-        ("123MCP", "fallback", "tool_123MCP"),
-        ("_MCP", "fallback", "tool__MCP"),
-        ("-123-MCP", "fallback", "tool_-123-MCP"),
-        ("123", "fallback", "tool_123"),
-        ("---", "fallback", "tool_---"),
-        ("", "-driver", "tool_-driver"),
-        ("...", "client.with.dot", "client_with_dot"),
-    ],
-)
-async def test_tool_namespace_starts_with_letter(
+def _exposure(driver, name, display=""):
+    spec = DriverCapabilitySpec(
+        name=name,
+        description="Test tool",
+        input_schema={"type": "object", "properties": {}},
+    )
+    (capability,) = _project_capabilities([spec], "mcp", driver, display, None)
+    return capability.exposure
+
+
+@pytest.mark.parametrize(("name", "expected"), _TOOL_NAMES)
+def test_sanitize_tool_name(name: str, expected: str) -> None:
+    assert _exposure("source", name).tool_name == "source__" + expected
+
+
+@pytest.mark.parametrize(("display_name", "fallback", "expected"), _NAMESPACES)
+def test_tool_namespace_starts_with_letter(
     display_name: str,
     fallback: str,
     expected: str,
+) -> None:
+    assert _exposure(fallback, "echo", display_name).namespace == expected
+
+
+async def test_discovery_preserves_projected_names(
     tmp_path,
     monkeypatch,
     mcp_runtime_host,
 ) -> None:
-    capability = (
-        await discover(
+    """Exercise the same cases through one real plugin lifecycle."""
+    capabilities = await discover(
+        mcp_runtime_host,
+        tmp_path,
+        monkeypatch,
+        "source",
+        [name for name, _ in _TOOL_NAMES],
+    )
+    assert len(capabilities) == len(_TOOL_NAMES)
+    assert {cap.name: cap.exposure.tool_name for cap in capabilities} == {
+        name: "source__" + expected for name, expected in _TOOL_NAMES
+    }
+
+    for display, driver, expected in _NAMESPACES:
+        (capability,) = await discover(
             mcp_runtime_host,
             tmp_path,
             monkeypatch,
-            fallback,
+            driver,
             ["echo"],
-            display_name,
+            display,
         )
-    )[0]
-    assert capability.exposure.namespace == expected
+        assert capability.exposure.namespace == expected, (display, driver)
 
 
 async def test_mcp_capability_sanitizes_only_exposed_tool_name(
